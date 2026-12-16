@@ -92,6 +92,7 @@ const BADGE_CATALOG = [
         weekKey: '',
         claimed: {}
       },
+      weeklySnapshot: null,
       journey: [],
       animationsEnabled: true
     },
@@ -899,17 +900,17 @@ const BADGE_CATALOG = [
       renderAll();
       return;
     }
-  } catch (e) {
-    clearTimeout(timeoutId);
-    // 情況 C：連線逾時或伺服器喚醒中 -> 絕對不呼叫 syncDataToBackend() 覆蓋雲端
-    console.warn('[離線保護] 雲端伺服器喚醒中，保留目前資料不覆蓋雲端:', e.message);
-    if (!localProducts || localProducts.length === 0) {
-      seedInitialData();
-      renderAll();
-      showToast('雲端伺服器喚醒中，請稍候 30 秒重新整理頁面');
+    } catch (e) {
+      clearTimeout(timeoutId);
+      // 情況 C：連線逾時或伺服器喚醒中 -> 絕對不呼叫 syncDataToBackend() 覆蓋雲端
+      console.warn('[離線保護] 雲端伺服器喚醒中，保留目前資料不覆蓋雲端:', e.message);
+      if (!localProducts || localProducts.length === 0) {
+        seedInitialData();
+        renderAll();
+        showToast('雲端伺服器喚醒中，請稍候 30 秒重新整理頁面');
+      }
     }
   }
-}
 
 async function syncDataToBackend() {
   if (!appState.currentUser || !appState.currentUser.email) return;
@@ -1126,38 +1127,38 @@ function renderBadgesPreview() {
            </div>
          </div>`;
      }).join('');
-   }
+}
    
-   function openBadgeEncyclopedia(filterCat = null) {
-     if (filterCat) appState.encyclopediaFilter = filterCat;
-     renderBadgeEncyclopedia();
-     openModal('modal-encyclopedia');
-   }
+function openBadgeEncyclopedia(filterCat = null) {
+  if (filterCat) appState.encyclopediaFilter = filterCat;
+  renderBadgeEncyclopedia();
+  openModal('modal-encyclopedia');
+}
    
-   function renderBadgeEncyclopedia() {
-     const metrics = getUserMetrics();
-     const unlockedMap = appState.gamification.unlockedBadges;
-     const unlockedCount = Object.keys(unlockedMap).length;
+function renderBadgeEncyclopedia() {
+  const metrics = getUserMetrics();
+  const unlockedMap = appState.gamification.unlockedBadges;
+  const unlockedCount = Object.keys(unlockedMap).length;
    
-     document.getElementById('encyclopedia-progress-text').textContent =
-       `已收集 ${unlockedCount} / ${BADGE_CATALOG.length} 枚徽章（收集率 ${Math.round((unlockedCount / BADGE_CATALOG.length) * 100)}%）`;
+  document.getElementById('encyclopedia-progress-text').textContent =
+    `已收集 ${unlockedCount} / ${BADGE_CATALOG.length} 枚徽章（收集率 ${Math.round((unlockedCount / BADGE_CATALOG.length) * 100)}%）`;
    
-     const cats = [
-       { id: 'ALL', label: '全部 (20)' },
-       { id: 'Collection', label: '收藏' },
-       { id: 'Management', label: '管理' },
-       { id: 'Reviewer', label: '分享' },
-       { id: 'Explorer', label: '探索' },
-       { id: 'Community', label: '社群/限定' }
-     ];
+    const cats = [
+      { id: 'ALL', label: '全部 (20)' },
+      { id: 'Collection', label: '收藏' },
+      { id: 'Management', label: '管理' },
+      { id: 'Reviewer', label: '分享' },
+      { id: 'Explorer', label: '探索' },
+      { id: 'Community', label: '社群/限定' }
+    ];
    
-     document.getElementById('encyclopedia-category-tabs').innerHTML = cats.map(c => `
-       <button onclick="openBadgeEncyclopedia('${c.id}')"
-         class="px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition ${
-           appState.encyclopediaFilter === c.id
-             ? 'bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold'
-             : 'bg-brand-card text-brand-subtext border border-brand-border'
-         }">${c.label}</button>
+  document.getElementById('encyclopedia-category-tabs').innerHTML = cats.map(c => `
+    <button onclick="openBadgeEncyclopedia('${c.id}')"
+      class="px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition ${
+        appState.encyclopediaFilter === c.id
+          ? 'bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold'
+          : 'bg-brand-card text-brand-subtext border border-brand-border'
+      }">${c.label}</button>
      `).join('');
    
      const filtered = appState.encyclopediaFilter === 'ALL'
@@ -1165,284 +1166,429 @@ function renderBadgesPreview() {
        : BADGE_CATALOG.filter(b => b.category === appState.encyclopediaFilter);
    
      const seriesDone = filtered.filter(b => unlockedMap[b.id]).length;
-     document.getElementById('encyclopedia-series-banner').innerHTML = `
-       <span class="text-brand-subtext">當前分類進度：<strong class="text-white">${seriesDone} / ${filtered.length}</strong></span>
-       <span class="text-[#e6c8b7]">集滿單一分類全系列獎勵 +100 EXP</span>
-     `;
+  document.getElementById('encyclopedia-series-banner').innerHTML = `
+    <span class="text-brand-subtext">當前分類進度：<strong class="text-white">${seriesDone} / ${filtered.length}</strong></span>
+    <span class="text-[#e6c8b7]">集滿單一分類全系列獎勵 +100 EXP</span>
+  `;
    
-     document.getElementById('encyclopedia-grid').innerHTML = filtered.map(b => {
-       const record = unlockedMap[b.id];
-       const isUnlocked = Boolean(record);
-       const val = metrics[b.metric] || 0;
-       const progress = Math.min(100, Math.round((val / b.target) * 100));
-       const rStyle = RARITY_STYLES[b.rarity];
-       const isSecretLocked = b.secret && !isUnlocked;
+  document.getElementById('encyclopedia-grid').innerHTML = filtered.map(b => {
+    const record = unlockedMap[b.id];
+    const isUnlocked = Boolean(record);
+    const val = metrics[b.metric] || 0;
+    const progress = Math.min(100, Math.round((val / b.target) * 100));
+    const rStyle = RARITY_STYLES[b.rarity];
+    const isSecretLocked = b.secret && !isUnlocked;
    
-       return `
-         <div class="rounded-2xl border ${isUnlocked ? 'border-[#cda68e]/60 bg-[#1e1817]' : 'border-white/10 bg-black/50'} p-3.5 flex flex-col justify-between space-y-2.5">
-           <div>
-             <div class="flex items-center justify-between">
-               <div class="w-11 h-11 rounded-full flex items-center justify-center text-xl ${
-                 isUnlocked
-                   ? 'bg-gradient-to-br ' + rStyle.orb + ' text-[#1a1312] shadow-md'
-                   : 'bg-white/[0.04] border border-dashed border-white/15 text-white/15 grayscale'
-               }">
-                 ${isSecretLocked ? '?' : b.icon}
-               </div>
-               <span class="text-[9px] px-1.5 py-0.5 rounded border ${rStyle.badge}">${b.rarity}</span>
-             </div>
+    return `
+      <div class="rounded-2xl border ${isUnlocked ? 'border-[#cda68e]/60 bg-[#1e1817]' : 'border-white/10 bg-black/50'} p-3.5 flex flex-col justify-between space-y-2.5">
+        <div>
+          <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-full flex items-center justify-center text-xl ${
+              isUnlocked
+                ? 'bg-gradient-to-br ' + rStyle.orb + ' text-[#1a1312] shadow-md'
+                : 'bg-white/[0.04] border border-dashed border-white/15 text-white/15 grayscale'
+            }">
+              ${isSecretLocked ? '?' : b.icon}
+            </div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded border ${rStyle.badge}">${b.rarity}</span>
+          </div>
    
-             <div class="mt-2.5 text-sm font-medium ${isUnlocked ? 'text-white' : 'text-white/45'}">
-               ${isSecretLocked ? '？？？神秘隱藏成就' : b.name}
-             </div>
-             <div class="text-[11px] text-brand-subtext mt-1 leading-relaxed">
-               ${isSecretLocked ? '在特定神祕時刻使用 NOVERDUE 即可觸發解鎖...' : b.desc}
-             </div>
-             ${isUnlocked ? `<div class="mt-2 p-2 rounded-xl bg-black/40 text-[10px] text-[#d8b8a5] italic leading-relaxed">「${b.story}」</div>` : ''}
-           </div>
+          <div class="mt-2.5 text-sm font-medium ${isUnlocked ? 'text-white' : 'text-white/45'}">
+            ${isSecretLocked ? '？？？神秘隱藏成就' : b.name}
+            </div>
+          <div class="text-[11px] text-brand-subtext mt-1 leading-relaxed">
+            ${isSecretLocked ? '在特定神祕時刻使用 NOVERDUE 即可觸發解鎖...' : b.desc}
+          </div>
+        ${isUnlocked ? `<div class="mt-2 p-2 rounded-xl bg-black/40 text-[10px] text-[#d8b8a5] italic leading-relaxed">「${b.story}」</div>` : ''}
+        </div>
    
-           <div class="pt-1">
-             <div class="flex justify-between text-[10px] mb-1">
-               <span class="text-brand-subtext">${isUnlocked ? `取得日：${record.unlockedAt}${b.repeatable ? ` (×${record.count})` : ''}` : '解鎖進度'}</span>
-               <span class="${isUnlocked ? 'text-[#e6c8b7]' : 'text-brand-subtext'}">${Math.min(val, b.target)}/${b.target}</span>
-             </div>
-             <div class="h-1 rounded-full bg-white/10 overflow-hidden">
-               <div class="h-full ${isUnlocked ? 'bg-[#e6c8b7]' : 'bg-white/25'}" style="width:${progress}%"></div>
-             </div>
-           </div>
-         </div>
-       `;
-     }).join('');
-   }
+        <div class="pt-1">
+          <div class="flex justify-between text-[10px] mb-1">
+            <span class="text-brand-subtext">${isUnlocked ? `取得日：${record.unlockedAt}${b.repeatable ? ` (×${record.count})` : ''}` : '解鎖進度'}</span>
+            <span class="${isUnlocked ? 'text-[#e6c8b7]' : 'text-brand-subtext'}">${Math.min(val, b.target)}/${b.target}</span>
+          </div>
+          <div class="h-1 rounded-full bg-white/10 overflow-hidden">
+            <div class="h-full ${isUnlocked ? 'bg-[#e6c8b7]' : 'bg-white/25'}" style="width:${progress}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
    
-   // ==========================================================================
-   // WEEKLY QUESTS & BEAUTY JOURNEY & SEASON
-   // ==========================================================================
-   function openWeeklyQuestModal() {
-     const weekKey = getWeekKey();
-     if (appState.gamification.weeklyQuests.weekKey !== weekKey) {
-       appState.gamification.weeklyQuests = { weekKey, claimed: {} };
-     }
+// ==========================================================================
+// WEEKLY QUESTS & BEAUTY JOURNEY & SEASON
+// ==========================================================================
+function openWeeklyQuestModal() {
+  const weekKey = getWeekKey();
+  if (appState.gamification.weeklyQuests.weekKey !== weekKey) {
+    appState.gamification.weeklyQuests = { weekKey, claimed: {} };
+  }
    
-     const metrics = getUserMetrics();
-     const quests = [
-       { id: 'wq_add', title: '本週整理：庫存達 2 件以上商品', done: metrics.total >= 2 },
-       { id: 'wq_use', title: '日常保養：完成 1 次有效商品使用打卡（過期商品不適用）', done: metrics.usageLogs >= 1 },
-       { id: 'wq_rev', title: '美妝筆記：撰寫 1 篇商品心得', done: metrics.reviewed >= 1 }
-     ];
+  const metrics = getUserMetrics();
+  const quests = [
+    { id: 'wq_add', title: '本週整理：庫存達 2 件以上商品', done: metrics.total >= 2 },
+    { id: 'wq_use', title: '日常保養：完成 1 次有效商品使用打卡（過期商品不適用）', done: metrics.usageLogs >= 1 },
+    { id: 'wq_rev', title: '美妝筆記：撰寫 1 篇商品心得', done: metrics.reviewed >= 1 }
+  ];
    
-     const claimedMap = appState.gamification.weeklyQuests.claimed;
-     document.getElementById('weekly-quest-list').innerHTML = quests.map(q => {
-       const isClaimed = Boolean(claimedMap[q.id]);
-       return `
-         <div class="p-3.5 rounded-2xl bg-brand-card border border-brand-border flex items-center justify-between">
-           <div>
-             <div class="text-xs font-medium text-white">${q.title}</div>
-             <div class="text-[10px] text-[#cda68e] mt-0.5">獎勵：+30 EXP</div>
-           </div>
-           ${isClaimed
-             ? `<span class="text-[11px] text-brand-subtext px-3 py-1 rounded-lg bg-white/5">已領取</span>`
-             : q.done
-               ? `<button onclick="claimWeeklyQuest('${q.id}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold text-xs">領取 +30 EXP</button>`
-               : `<span class="text-[11px] text-brand-subtext">進行中</span>`
-           }
-         </div>
-       `;
-     }).join('');
+  const claimedMap = appState.gamification.weeklyQuests.claimed;
+  document.getElementById('weekly-quest-list').innerHTML = quests.map(q => {
+    const isClaimed = Boolean(claimedMap[q.id]);
+    return `
+      <div class="p-3.5 rounded-2xl bg-brand-card border border-brand-border flex items-center justify-between">
+        <div>
+          <div class="text-xs font-medium text-white">${q.title}</div>
+          <div class="text-[10px] text-[#cda68e] mt-0.5">獎勵：+30 EXP</div>
+        </div>
+        ${isClaimed
+          ? `<span class="text-[11px] text-brand-subtext px-3 py-1 rounded-lg bg-white/5">已領取</span>`
+          : q.done
+            ? `<button onclick="claimWeeklyQuest('${q.id}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold text-xs">領取 +30 EXP</button>`
+            : `<span class="text-[11px] text-brand-subtext">進行中</span>`
+        }
+      </div>
+    `;
+  }).join('');
    
-     openModal('modal-weekly');
-   }
+  openModal('modal-weekly');
+}
    
-   function claimWeeklyQuest(questId) {
-     const weekKey = getWeekKey();
-     appState.gamification.weeklyQuests.claimed[questId] = true;
-     grantEXP(30, '完成每週任務', `weekly_${weekKey}_${questId}`);
-     openWeeklyQuestModal();
-   }
+// ==========================================================================
+// WEEKLY ANALYTICS & SNAPSHOT ENGINE (每週帳號數據變化統計)
+// ==========================================================================
+function ensureWeeklySnapshot() {
+  const g = appState.gamification;
+  const currentWeek = getWeekKey();
+  const currentLevel = calculateLevelFromExp(g.exp).level;
+  const currentTotalUses = (appState.products || []).reduce((sum, p) => sum + (Number(p.useCount) || 0), 0);
+  const currentFinished = (appState.products || []).filter(p => p.status === 'finished').length;
+  const currentBadges = Object.keys(g.unlockedBadges || {}).length;
+
+  // 若跨入新的一週，或舊帳號尚未建立快照，則建立本週基準線
+  if (!g.weeklySnapshot || g.weeklySnapshot.weekKey !== currentWeek) {
+    // 推算該週週一日期作為起始日
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMonday = now.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(now.setDate(diffToMonday));
+    const startDate = monday.toISOString().slice(0, 10);
+
+    // 若是舊用戶首次啟用此功能，扣除過去 7 天內已新增的商品數，讓本週新增數更準確
+    const sevenDaysAgo = Date.now() - 7 * 86400000;
+    const recentAddedCount = (appState.products || []).filter(p => {
+      const t = new Date(p.createdAt || 0).getTime();
+      return !Number.isNaN(t) && t >= sevenDaysAgo;
+    }).length;
+
+    g.weeklySnapshot = {
+      weekKey: currentWeek,
+      startDate,
+      baseProductCount: Math.max(0, (appState.products || []).length - recentAddedCount),
+      baseLevel: currentLevel,
+      baseExp: g.exp,
+      baseUses: currentTotalUses,
+      baseFinished: currentFinished,
+      baseBadges: currentBadges
+    };
+    saveData();
+  }
+}
+
+function openWeeklyStatsModal() {
+  ensureWeeklySnapshot();
+  renderWeeklyStatsModal();
+  openModal('modal-weekly-stats');
+}
+
+function renderWeeklyStatsModal() {
+  const g = appState.gamification;
+  const snap = g.weeklySnapshot;
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  document.getElementById('weekly-stats-period').textContent =
+    `週期 ${snap.weekKey}（${snap.startDate} ～ ${todayStr}）`;
+
+  // 1. 計算各項指標的「本週淨變化」
+  const nowLevel = calculateLevelFromExp(g.exp).level;
+  const nowUses = (appState.products || []).reduce((sum, p) => sum + (Number(p.useCount) || 0), 0);
+  const nowFinished = (appState.products || []).filter(p => p.status === 'finished').length;
+  const nowBadges = Object.keys(g.unlockedBadges || {}).length;
+
+  // 新增商品數（同時比對快照差額與 createdAt 時間戳記，取較準確值）
+  const weekStartMs = new Date(snap.startDate + 'T00:00:00').getTime();
+  const weekProducts = (appState.products || []).filter(p => {
+    const t = new Date(p.createdAt || 0).getTime();
+    return !Number.isNaN(t) && t >= weekStartMs;
+  });
+  const addedProducts = Math.max(weekProducts.length, (appState.products || []).length - snap.baseProductCount);
+  const levelDiff = Math.max(0, nowLevel - snap.baseLevel);
+  const expDiff = Math.max(0, g.exp - snap.baseExp);
+  const usesDiff = Math.max(0, nowUses - snap.baseUses);
+  const finishedDiff = Math.max(0, nowFinished - snap.baseFinished);
+  const badgesDiff = Math.max(0, nowBadges - snap.baseBadges);
+
+  // 計算本週新增商品總花費
+  const weekSpending = weekProducts.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+
+  const cards = [
+    { label: '新增商品數', value: `+${addedProducts} 件`, sub: `目前總庫存 ${appState.products.length} 件`, highlight: addedProducts > 0 },
+    { label: '等級與經驗提升', value: levelDiff > 0 ? `Lv.+${levelDiff}` : `+${expDiff} EXP`, sub: `目前 Lv.${nowLevel}（累積 +${expDiff} EXP）`, highlight: expDiff > 0 },
+    { label: '本週使用打卡', value: `+${usesDiff} 次`, sub: '持續降低單次使用成本', highlight: usesDiff > 0 },
+    { label: '空瓶完用達成', value: `+${finishedDiff} 件`, sub: `新解鎖 ${badgesDiff} 枚徽章`, highlight: finishedDiff > 0 || badgesDiff > 0 },
+    { label: '本週美妝支出', value: `NT$ ${weekSpending.toLocaleString()}`, sub: '依本週新增商品購入價統計', highlight: false },
+    { label: '已解鎖新徽章', value: `+${badgesDiff} 枚`, sub: `總收集 ${nowBadges} / ${BADGE_CATALOG.length}`, highlight: badgesDiff > 0 }
+  ];
+
+  document.getElementById('weekly-stats-grid').innerHTML = cards.map(c => `
+    <div class="rounded-2xl border ${c.highlight ? 'border-[#cda68e]/60 bg-[#211a19]' : 'border-brand-border/60 bg-brand-card'} p-3.5">
+      <div class="text-[11px] text-brand-subtext">${c.label}</div>
+      <div class="text-xl font-medium ${c.highlight ? 'text-[#e6c8b7]' : 'text-white'} font-mono mt-1.5">${c.value}</div>
+      <div class="text-[10px] text-brand-subtext mt-1">${c.sub}</div>
+    </div>
+  `).join('');
+
+  // 2. 繪製近 7 日每日 EXP 獲取趨勢柱狀圖
+  const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
+  const dailyData = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateStr = d.toISOString().slice(0, 10);
+    const dayExp = (g.expLogs || [])
+      .filter(log => (log.timestamp || '').startsWith(dateStr))
+      .reduce((sum, log) => sum + (Number(log.amount) || 0), 0);
+    dailyData.push({
+      dateStr,
+      dayLabel: i === 0 ? '今' : dayNames[d.getDay()],
+      exp: dayExp
+    });
+  }
+
+  const maxExp = Math.max(20, ...dailyData.map(d => d.exp));
+  const sevenDayTotalExp = dailyData.reduce((s, d) => s + d.exp, 0);
+  document.getElementById('weekly-stats-total-exp').textContent = `近 7 日 +${sevenDayTotalExp} EXP`;
+
+  document.getElementById('weekly-stats-chart').innerHTML = dailyData.map(d => {
+    const heightPct = d.exp > 0 ? Math.max(16, Math.round((d.exp / maxExp) * 100)) : 8;
+    return `
+      <div class="flex flex-col items-center justify-end h-full space-y-1.5">
+        <span class="text-[9px] font-mono ${d.exp > 0 ? 'text-[#e6c8b7]' : 'text-transparent'}">${d.exp}</span>
+        <div class="w-full max-w-[22px] rounded-t-md transition-all duration-500 ${
+          d.exp > 0 ? 'bg-gradient-to-t from-[#cda68e] to-[#f2dfd3]' : 'bg-white/10'
+        }" style="height: ${heightPct}%"></div>
+        <span class="text-[10px] ${d.dayLabel === '今' ? 'text-white font-semibold' : 'text-brand-subtext'}">${d.dayLabel}</span>
+      </div>
+    `;
+  }).join('');
+
+  // 3. 列出本週新增的商品清單
+  const highlightsEl = document.getElementById('weekly-stats-highlights');
+  if (weekProducts.length === 0) {
+    highlightsEl.innerHTML = `<div class="rounded-xl bg-black/30 border border-brand-border/40 p-3.5 text-center text-xs text-brand-subtext">本週尚未新增商品，點擊右上角「+」開始記錄吧！</div>`;
+  } else {
+    highlightsEl.innerHTML = weekProducts.map(p => `
+      <div class="flex items-center justify-between rounded-xl bg-black/40 border border-brand-border/50 px-3.5 py-2.5 text-xs">
+        <div class="truncate pr-2">
+          <span class="text-[#cda68e] font-medium mr-1.5">${p.brand}</span>
+          <span class="text-white">${p.name}</span>
+        </div>
+        <span class="text-[10px] text-brand-subtext font-mono shrink-0">${(p.createdAt || '').slice(0, 10)}</span>
+      </div>
+    `).join('');
+  }
+}
+
+function claimWeeklyQuest(questId) {
+  const weekKey = getWeekKey();
+  appState.gamification.weeklyQuests.claimed[questId] = true;
+  grantEXP(30, '完成每週任務', `weekly_${weekKey}_${questId}`);
+  openWeeklyQuestModal();
+}
    
-   function openJourneyModal() {
-     const metrics = getUserMetrics();
-     const seasonProgress = Math.min(3, metrics.usageLogs + metrics.reviewed);
-     document.getElementById('season-quest-status').textContent = `賽季任務進度：${seasonProgress} / 3`;
+function openJourneyModal() {
+  const metrics = getUserMetrics();
+  const seasonProgress = Math.min(3, metrics.usageLogs + metrics.reviewed);
+  document.getElementById('season-quest-status').textContent = `賽季任務進度：${seasonProgress} / 3`;
    
-     const listEl = document.getElementById('journey-timeline-list');
-     const events = appState.gamification.journey || [];
-     listEl.innerHTML = events.length
-       ? events.map(ev => `
-           <div class="relative pb-3">
-             <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-[#e6c8b7] border-2 border-black"></div>
-             <div class="text-[10px] font-mono text-[#cda68e]">${ev.date}</div>
-             <div class="text-xs font-medium text-white mt-0.5">${ev.title}</div>
-             <div class="text-[11px] text-brand-subtext mt-0.5">${ev.detail}</div>
-           </div>
-         `).join('')
-       : `<div class="text-xs text-brand-subtext">尚無成長紀錄</div>`;
+  const listEl = document.getElementById('journey-timeline-list');
+  const events = appState.gamification.journey || [];
+  listEl.innerHTML = events.length
+    ? events.map(ev => `
+        <div class="relative pb-3">
+          <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-[#e6c8b7] border-2 border-black"></div>
+          <div class="text-[10px] font-mono text-[#cda68e]">${ev.date}</div>
+          <div class="text-xs font-medium text-white mt-0.5">${ev.title}</div>
+          <div class="text-[11px] text-brand-subtext mt-0.5">${ev.detail}</div>
+        </div>
+      `).join('')
+    : `<div class="text-xs text-brand-subtext">尚無成長紀錄</div>`;
    
-     openModal('modal-journey');
-   }
+  openModal('modal-journey');
+}
    
-   function claimSeasonReward() {
-     const metrics = getUserMetrics();
-     const seasonProgress = metrics.usageLogs + metrics.reviewed;
-     if (seasonProgress < 3) {
-       showToast(`尚需完成 ${3 - seasonProgress} 次有效商品打卡或心得撰寫即可領取賽季徽章！`);
-       return;
-     }
-     appState.gamification.stats.seasonCount = (appState.gamification.stats.seasonCount || 0) + 1;
-     appState.gamification.customization.specialTitle = 'S1 璀璨星辰鑑賞家';
-     addJourneyEvent('season', '完成 S1 賽季活動「璀璨初綻」', '解鎖限定徽章與特殊稱號「S1 璀璨星辰鑑賞家」');
-     evaluateAllBadges();
-     saveData();
-     renderAll();
-     openJourneyModal();
-     showToast('恭喜獲得 S1 賽季限定徽章與特殊稱號！');
-   }
+function claimSeasonReward() {
+  const metrics = getUserMetrics();
+  const seasonProgress = metrics.usageLogs + metrics.reviewed;
+  if (seasonProgress < 3) {
+    showToast(`尚需完成 ${3 - seasonProgress} 次有效商品打卡或心得撰寫即可領取賽季徽章！`);
+    return;
+  }
+  appState.gamification.stats.seasonCount = (appState.gamification.stats.seasonCount || 0) + 1;
+  appState.gamification.customization.specialTitle = 'S1 璀璨星辰鑑賞家';
+  addJourneyEvent('season', '完成 S1 賽季活動「璀璨初綻」', '解鎖限定徽章與特殊稱號「S1 璀璨星辰鑑賞家」');
+  evaluateAllBadges();
+  saveData();
+  renderAll();
+  openJourneyModal();
+  showToast('恭喜獲得 S1 賽季限定徽章與特殊稱號！');
+}
    
-   // 1. DASHBOARD RENDERER
-   function renderDashboard() {
-     const usingItems = appState.products.filter(p => p.status === 'using' && !isProductExpired(p));
-     const recordItems = appState.products.filter(p => p.review || p.rating);
-     const pendingItems = appState.products.filter(p => getDaysToExpiry(p) <= 30 && p.status === 'using');
+// 1. DASHBOARD RENDERER
+function renderDashboard() {
+  const usingItems = appState.products.filter(p => p.status === 'using' && !isProductExpired(p));
+  const recordItems = appState.products.filter(p => p.review || p.rating);
+  const pendingItems = appState.products.filter(p => getDaysToExpiry(p) <= 30 && p.status === 'using');
    
-     document.getElementById('kpi-using').textContent = usingItems.length;
-     document.getElementById('kpi-records').textContent = recordItems.length;
-     document.getElementById('kpi-pending').textContent = pendingItems.length;
-     const savedSkin = getSavedSkinCheck();
-     document.getElementById('kpi-skin').textContent = savedSkin ? savedSkin.label : '未檢測';
+  document.getElementById('kpi-using').textContent = usingItems.length;
+  document.getElementById('kpi-records').textContent = recordItems.length;
+  document.getElementById('kpi-pending').textContent = pendingItems.length;
+  const savedSkin = getSavedSkinCheck();
+  document.getElementById('kpi-skin').textContent = savedSkin ? savedSkin.label : '未檢測';
+ 
+  const pricedProducts = appState.products.filter(p => Number(p.price) > 0 && Number(p.useCount) > 0);
+  const totalProductUses = appState.products.reduce((sum, p) => sum + (Number(p.useCount) || 0), 0);
+  const avgCpuEl = document.getElementById('kpi-avg-cpu');
+  const totalUsesEl = document.getElementById('kpi-total-uses');
+  if (avgCpuEl && totalUsesEl) {
+    if (pricedProducts.length > 0) {
+      const avgCpu = pricedProducts.reduce((sum, p) => sum + (Number(p.price) / Number(p.useCount)), 0) / pricedProducts.length;
+      avgCpuEl.textContent = `NT$ ${Math.round(avgCpu).toLocaleString()} / 次`;
+    } else {
+      avgCpuEl.textContent = 'NT$ --';
+    }
+    totalUsesEl.textContent = `商品累計使用 ${totalProductUses} 次`;
+  }
    
-     const pricedProducts = appState.products.filter(p => Number(p.price) > 0 && Number(p.useCount) > 0);
-     const totalProductUses = appState.products.reduce((sum, p) => sum + (Number(p.useCount) || 0), 0);
-     const avgCpuEl = document.getElementById('kpi-avg-cpu');
-     const totalUsesEl = document.getElementById('kpi-total-uses');
-     if (avgCpuEl && totalUsesEl) {
-       if (pricedProducts.length > 0) {
-         const avgCpu = pricedProducts.reduce((sum, p) => sum + (Number(p.price) / Number(p.useCount)), 0) / pricedProducts.length;
-         avgCpuEl.textContent = `NT$ ${Math.round(avgCpu).toLocaleString()} / 次`;
-       } else {
-         avgCpuEl.textContent = 'NT$ --';
-       }
-       totalUsesEl.textContent = `商品累計使用 ${totalProductUses} 次`;
-     }
+  const expiryListEl = document.getElementById('dashboard-expiry-list');
+  const countBadge = document.getElementById('expiry-count-badge');
+  if (countBadge) countBadge.textContent = `${pendingItems.length} 件`;
+  
+  if (pendingItems.length === 0) {
+    expiryListEl.innerHTML = `
+      <div class="bg-brand-card/50 border border-brand-border/40 rounded-xl p-4 text-center text-xs text-brand-subtext">
+        近期無即將過期的商品（含 PAO 開封倒數）
+      </div>`;
+  } else {
+    expiryListEl.innerHTML = pendingItems.map(p => {
+      const expInfo = getEffectiveExpiryInfo(p);
+      const days = getDaysToExpiry(p);
+      const isExpired = isProductExpired(p);
+      return `
+        <div onclick="openProductDetail('${p.id}')" class="bg-brand-card hover:bg-brand-cardHover border border-brand-border/60 rounded-xl p-3 flex justify-between items-center cursor-pointer transition">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-black border border-brand-border overflow-hidden flex items-center justify-center text-xs text-brand-subtext">
+              ${p.photo ? `<img src="${p.photo}" class="w-full h-full object-cover">` : p.brand.substring(0, 2)}
+            </div>
+            <div>
+              <div class="flex items-center space-x-1.5">
+                <span class="text-xs uppercase text-brand-subtext font-medium">${p.brand}</span>
+                ${expInfo.isPaoActive ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-[#cda68e]/20 text-[#e6c8b7] font-mono">PAO ${expInfo.paoMonths}M</span>` : ''}
+              </div>
+              <div class="text-sm text-white font-normal">${p.name}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-xs ${isExpired ? 'text-brand-danger font-semibold' : 'text-brand-warning'}">
+              ${isExpired ? '已過期' : `剩餘 ${days} 天`}
+            </span>
+            <div class="text-[10px] text-brand-subtext font-mono">${expInfo.effectiveDate}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+}
    
-     const expiryListEl = document.getElementById('dashboard-expiry-list');
-     const countBadge = document.getElementById('expiry-count-badge');
-     if (countBadge) countBadge.textContent = `${pendingItems.length} 件`;
+function setCollectionFilter(col) {
+  appState.selectedCollection = col;
+  renderRecordsAndCollections();
+}
    
-     if (pendingItems.length === 0) {
-       expiryListEl.innerHTML = `
-         <div class="bg-brand-card/50 border border-brand-border/40 rounded-xl p-4 text-center text-xs text-brand-subtext">
-           近期無即將過期的商品（含 PAO 開封倒數）
-         </div>`;
-     } else {
-       expiryListEl.innerHTML = pendingItems.map(p => {
-         const expInfo = getEffectiveExpiryInfo(p);
-         const days = getDaysToExpiry(p);
-         const isExpired = isProductExpired(p);
-         return `
-           <div onclick="openProductDetail('${p.id}')" class="bg-brand-card hover:bg-brand-cardHover border border-brand-border/60 rounded-xl p-3 flex justify-between items-center cursor-pointer transition">
-             <div class="flex items-center space-x-3">
-               <div class="w-10 h-10 rounded-lg bg-black border border-brand-border overflow-hidden flex items-center justify-center text-xs text-brand-subtext">
-                 ${p.photo ? `<img src="${p.photo}" class="w-full h-full object-cover">` : p.brand.substring(0, 2)}
-               </div>
-               <div>
-                 <div class="flex items-center space-x-1.5">
-                   <span class="text-xs uppercase text-brand-subtext font-medium">${p.brand}</span>
-                   ${expInfo.isPaoActive ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-[#cda68e]/20 text-[#e6c8b7] font-mono">PAO ${expInfo.paoMonths}M</span>` : ''}
-                 </div>
-                 <div class="text-sm text-white font-normal">${p.name}</div>
-               </div>
-             </div>
-             <div class="text-right">
-               <span class="text-xs ${isExpired ? 'text-brand-danger font-semibold' : 'text-brand-warning'}">
-                 ${isExpired ? '已過期' : `剩餘 ${days} 天`}
-               </span>
-               <div class="text-[10px] text-brand-subtext font-mono">${expInfo.effectiveDate}</div>
-             </div>
-           </div>`;
-       }).join('');
-     }
-   }
+function renderProductsList() {
+  const usingContainer = document.getElementById('products-list');
+  const archiveContainer = document.getElementById('archived-products-list');
+  if (!usingContainer || !archiveContainer) return;
    
-   function setCollectionFilter(col) {
-     appState.selectedCollection = col;
-     renderRecordsAndCollections();
-   }
+  const searchEl = document.getElementById('product-search');
+  const keyword = (searchEl ? searchEl.value : '').trim().toLocaleLowerCase();
+  const all = (appState.products || []).filter(p => {
+    const searchable = [
+      p.brand, p.name, p.category, p.tone, p.zone, p.notes, p.review,
+      p.paoMonths ? `pao ${p.paoMonths}m` : '',
+      ...(Array.isArray(p.collections) ? p.collections : [])
+    ].join(' ').toLocaleLowerCase();
+    return searchable.includes(keyword);
+  });
    
-   function renderProductsList() {
-     const usingContainer = document.getElementById('products-list');
-     const archiveContainer = document.getElementById('archived-products-list');
-     if (!usingContainer || !archiveContainer) return;
+  const usingItems = all.filter(p => p.status !== 'finished' && !isProductExpired(p));
+  const archivedItems = all.filter(p => p.status === 'finished' || isProductExpired(p));
    
-     const searchEl = document.getElementById('product-search');
-     const keyword = (searchEl ? searchEl.value : '').trim().toLocaleLowerCase();
-     const all = (appState.products || []).filter(p => {
-       const searchable = [
-         p.brand, p.name, p.category, p.tone, p.zone, p.notes, p.review,
-         p.paoMonths ? `pao ${p.paoMonths}m` : '',
-         ...(Array.isArray(p.collections) ? p.collections : [])
-       ].join(' ').toLocaleLowerCase();
-       return searchable.includes(keyword);
-     });
+  document.getElementById('using-count').textContent = `${usingItems.length} 件`;
+  document.getElementById('archive-count').textContent = `${archivedItems.length} 件`;
+  
+  function emptyState(kw, archived) {
+    const title = kw ? '找不到符合的商品' : (archived ? '封存區目前是空的' : '還沒有正在使用的商品');
+    const desc = kw ? '試試品牌、品名、類別或備註中的其他關鍵字。' :
+      (archived ? '已完用或過期的商品會整理在這裡。' : '把喜歡的美妝品收進你的數位衣櫥吧。');
+    return `<div class="rounded-2xl border border-brand-border/60 bg-brand-card/50 p-6 text-center">
+      <div class="mb-2 text-2xl text-[#cda68e]">${archived ? '♡' : '✦'}</div>
+      <div class="text-sm text-white">${title}</div>
+      <p class="mt-2 text-xs text-brand-subtext">${desc}</p>
+    </div>`;
+  }
    
-     const usingItems = all.filter(p => p.status !== 'finished' && !isProductExpired(p));
-     const archivedItems = all.filter(p => p.status === 'finished' || isProductExpired(p));
+  function productCard(p, archived) {
+    const expInfo = getEffectiveExpiryInfo(p);
+    const cpuInfo = getCostPerUseInfo(p);
+    const days = getDaysToExpiry(p);
+    const expired = isProductExpired(p);
+    const soon = !expired && days >= 0 && days <= 30;
+    const photo = p.photo
+      ? `<img src="${p.photo}" alt="${p.name || '商品照片'}" loading="lazy" class="h-full w-full object-cover">`
+      : `<span class="text-xs tracking-wider text-[#d8b8a5]">${String(p.brand || 'MB').slice(0, 2)}</span>`;
+    const statusText = expired ? '已過期' : p.status === 'finished' ? '已完用' : (expInfo.isPaoActive ? '已開封' : '未開封');
+    const paoTag = expInfo.isPaoActive
+      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#cda68e]/20 text-[#e6c8b7] font-mono">PAO ${expInfo.paoMonths}M 倒數中</span>`
+      : (expInfo.paoMonths > 0 ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-brand-subtext font-mono">PAO ${expInfo.paoMonths}M</span>` : '');
+    const cpuTag = cpuInfo.hasPrice
+      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-mono">${cpuInfo.displayText} (${cpuInfo.useCount}次)</span>`
+      : '';
    
-     document.getElementById('using-count').textContent = `${usingItems.length} 件`;
-     document.getElementById('archive-count').textContent = `${archivedItems.length} 件`;
+    return `
+      <article onclick="openProductDetail('${p.id}')" class="flex items-center gap-3 rounded-2xl border ${archived ? 'border-[#8d6a5b]/40 bg-[#191615]' : 'border-brand-border/70 bg-brand-card'} p-3.5 cursor-pointer transition hover:border-[#8d6a5b]/70 hover:bg-brand-cardHover">
+        <div class="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-black flex items-center justify-center">${photo}</div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] uppercase tracking-[0.16em] text-[#cda68e]">${p.brand || '未填品牌'}</span>
+            ${paoTag}
+          </div>
+          <div class="mt-1 truncate text-sm font-medium text-white">${p.name || '未命名商品'}</div>
+          <div class="mt-1 text-[10px] text-brand-subtext">${p.category || '未分類'} · ${p.tone || '未設定色調'} · ${statusText}</div>
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            ${p.rating ? `<span class="text-[10px] text-[#e6c8b7]">${'★'.repeat(Math.min(5, Number(p.rating) || 0))}</span>` : ''}
+            <span class="text-[10px] ${expired ? 'text-brand-danger' : soon ? 'text-[#e6c8b7]' : 'text-brand-subtext'}">
+              ${expired ? '已過期' : `${expInfo.isPaoActive ? '開封到期' : '效期'} ${expInfo.effectiveDate || '未設定'}`}
+            </span>
+            ${cpuTag}
+          </div>
+        </div>
+        <span class="text-brand-subtext text-lg">›</span>
+      </article>`;
+  }
    
-     function emptyState(kw, archived) {
-       const title = kw ? '找不到符合的商品' : (archived ? '封存區目前是空的' : '還沒有正在使用的商品');
-       const desc = kw ? '試試品牌、品名、類別或備註中的其他關鍵字。' :
-         (archived ? '已完用或過期的商品會整理在這裡。' : '把喜歡的美妝品收進你的數位衣櫥吧。');
-       return `<div class="rounded-2xl border border-brand-border/60 bg-brand-card/50 p-6 text-center">
-         <div class="mb-2 text-2xl text-[#cda68e]">${archived ? '♡' : '✦'}</div>
-         <div class="text-sm text-white">${title}</div>
-         <p class="mt-2 text-xs text-brand-subtext">${desc}</p>
-       </div>`;
-     }
-   
-     function productCard(p, archived) {
-       const expInfo = getEffectiveExpiryInfo(p);
-       const cpuInfo = getCostPerUseInfo(p);
-       const days = getDaysToExpiry(p);
-       const expired = isProductExpired(p);
-       const soon = !expired && days >= 0 && days <= 30;
-       const photo = p.photo
-         ? `<img src="${p.photo}" alt="${p.name || '商品照片'}" loading="lazy" class="h-full w-full object-cover">`
-         : `<span class="text-xs tracking-wider text-[#d8b8a5]">${String(p.brand || 'MB').slice(0, 2)}</span>`;
-       const statusText = expired ? '已過期' : p.status === 'finished' ? '已完用' : (expInfo.isPaoActive ? '已開封' : '未開封');
-       const paoTag = expInfo.isPaoActive
-         ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#cda68e]/20 text-[#e6c8b7] font-mono">PAO ${expInfo.paoMonths}M 倒數中</span>`
-         : (expInfo.paoMonths > 0 ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-brand-subtext font-mono">PAO ${expInfo.paoMonths}M</span>` : '');
-       const cpuTag = cpuInfo.hasPrice
-         ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-mono">${cpuInfo.displayText} (${cpuInfo.useCount}次)</span>`
-         : '';
-   
-       return `
-         <article onclick="openProductDetail('${p.id}')" class="flex items-center gap-3 rounded-2xl border ${archived ? 'border-[#8d6a5b]/40 bg-[#191615]' : 'border-brand-border/70 bg-brand-card'} p-3.5 cursor-pointer transition hover:border-[#8d6a5b]/70 hover:bg-brand-cardHover">
-           <div class="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-black flex items-center justify-center">${photo}</div>
-           <div class="min-w-0 flex-1">
-             <div class="flex flex-wrap items-center gap-1.5">
-               <span class="text-[10px] uppercase tracking-[0.16em] text-[#cda68e]">${p.brand || '未填品牌'}</span>
-               ${paoTag}
-             </div>
-             <div class="mt-1 truncate text-sm font-medium text-white">${p.name || '未命名商品'}</div>
-             <div class="mt-1 text-[10px] text-brand-subtext">${p.category || '未分類'} · ${p.tone || '未設定色調'} · ${statusText}</div>
-             <div class="mt-2 flex flex-wrap items-center gap-1.5">
-               ${p.rating ? `<span class="text-[10px] text-[#e6c8b7]">${'★'.repeat(Math.min(5, Number(p.rating) || 0))}</span>` : ''}
-               <span class="text-[10px] ${expired ? 'text-brand-danger' : soon ? 'text-[#e6c8b7]' : 'text-brand-subtext'}">
-                 ${expired ? '已過期' : `${expInfo.isPaoActive ? '開封到期' : '效期'} ${expInfo.effectiveDate || '未設定'}`}
-               </span>
-               ${cpuTag}
-             </div>
-           </div>
-           <span class="text-brand-subtext text-lg">›</span>
-         </article>`;
-     }
-   
-     usingContainer.innerHTML = usingItems.length ? usingItems.map(p => productCard(p, false)).join('') : emptyState(keyword, false);
-     archiveContainer.innerHTML = archivedItems.length ? archivedItems.map(p => productCard(p, true)).join('') : emptyState(keyword, true);
-   }
+  usingContainer.innerHTML = usingItems.length ? usingItems.map(p => productCard(p, false)).join('') : emptyState(keyword, false);
+  archiveContainer.innerHTML = archivedItems.length ? archivedItems.map(p => productCard(p, true)).join('') : emptyState(keyword, true);
+}
    
    function renderRecordsAndCollections() {
      const tabBar = document.getElementById('collections-tab-bar');
@@ -2072,6 +2218,7 @@ function renderBadgesPreview() {
    document.addEventListener('DOMContentLoaded', async () => {
      await loadData();
      evaluateAllBadges();
+     ensureWeeklySnapshot();
      renderAll();
      setTimeout(() => startOnboarding(false), 600);
    
