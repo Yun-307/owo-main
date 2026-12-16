@@ -375,12 +375,9 @@
             </div>
 
             <div class="space-y-1.5">
-              <label class="text-xs font-medium text-brand-subtext uppercase tracking-wider">收納分區 *</label>
+              <label class="text-xs font-medium text-brand-subtext uppercase tracking-wider">收納分區 (1~20格) *</label>
               <select id="input-zone" required
                 class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-white transition">
-                <option value="A區">A區</option>
-                <option value="B區">B區</option>
-                <option value="C區">C區</option>
               </select>
             </div>
           </div>
@@ -997,7 +994,11 @@
           <div class="space-y-1"><label class="text-xs text-brand-subtext">商品類別</label><select id="edit-category" class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white"><option value="粉底液">粉底液</option><option value="眼影盤">眼影盤</option><option value="口紅">口紅</option><option value="腮紅">腮紅</option></select></div>
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1"><label class="text-xs text-brand-subtext">色調</label><select id="edit-tone" class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white"><option value="暖色調">暖色調</option><option value="冷色調">冷色調</option></select></div>
-            <div class="space-y-1"><label class="text-xs text-brand-subtext">收納分區</label><select id="edit-zone" class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white"><option value="A區">A區</option><option value="B區">B區</option><option value="C區">C區</option></select></div>
+            <div class="space-y-1">
+              <label class="text-xs text-brand-subtext">收納分區 (1~20格)</label>
+              <select id="edit-zone" class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white">
+              </select>
+            </div>
           </div>
           <div class="space-y-1"><label class="text-xs text-brand-subtext">備註說明</label><textarea id="edit-notes" rows="3" class="w-full bg-brand-card border border-brand-border/80 rounded-xl px-4 py-3 text-sm text-white resize-none focus:outline-none focus:border-[#b99470]"></textarea></div>
           <div class="space-y-2"><label class="text-xs text-brand-subtext">更換商品照片（不選擇則保留原照片）</label><input id="edit-photo" type="file" accept="image/*" class="block w-full text-xs text-brand-subtext"><img id="edit-photo-preview" class="hidden w-24 h-24 object-cover rounded-xl border border-brand-border/60" alt="照片預覽"></div>
@@ -1129,9 +1130,42 @@
         <span id="toast-message">Message</span>
       </div>
     </div>
-
   </div>
 
+  <!-- Firebase Realtime Database 智慧收納盒即時監聽橋接 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-analytics.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpHdAnfcEkRnFZ-h2frqOy2ERCY5e2L9M",
+      authDomain: "project-12428-d41b9.firebaseapp.com",
+      databaseURL: "https://project-12428-d41b9-default-rtdb.firebaseio.com",
+      projectId: "project-12428-d41b9",
+      storageBucket: "project-12428-d41b9.firebasestorage.app",
+      messagingSenderId: "869399173572",
+      appId: "1:869399173572:web:bfdd483b16eeb823906c91",
+      measurementId: "G-8EE1YJLFCS"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getDatabase(app);
+
+    // 掛載監聽啟動函式到 window，供 index.js 載入完成後呼叫
+    window.startHardwareBoxListener = function(dbPath = '/') {
+      const boxRef = ref(db, dbPath);
+      onValue(boxRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data && typeof window.onFirebaseBoxDataReceived === 'function') {
+          window.onFirebaseBoxDataReceived(data);
+        }
+      }, (error) => {
+        console.error('[Firebase RTDB 監聽錯誤]:', error);
+      });
+    };
+  </script>
   <script src="./index.js"></script>
 </body>
 </html>

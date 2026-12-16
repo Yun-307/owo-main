@@ -4,6 +4,7 @@
 const STORAGE_KEY = 'MY_BEAUTY_DATA_V3';
 const USERS_KEY = 'MY_BEAUTY_USERS_V1';
 const BACKEND_URL = 'https://noverdue-api.onrender.com';
+const LAST_SYNCED_CYCLES_KEY = 'NOVERDUE_BOX_SYNCED_CYCLES_V1';
 const BADGE_CATALOG = [
   // 1. Collection 收藏成就 (4枚)
   { id: 'col_1', category: 'Collection', rarity: 'Common', icon: '✦', name: '初入美妝', desc: '收藏第 1 件美妝商品', story: '每一座頂級美妝博物館，都始於第一件心動單品。', target: 1, metric: 'total' },
@@ -34,202 +35,345 @@ const BADGE_CATALOG = [
   { id: 'com_2', category: 'Community', rarity: 'Rare', icon: '💬', name: '匿名分享者', desc: '於社群發表 1 則匿名美妝評論', story: '隱去真實身分，只留下最純粹、無利益相關的美妝真心話。', target: 1, metric: 'communityPosts' },
   { id: 'com_3', category: 'Community', rarity: 'Legendary', icon: '🌑', name: '午夜化妝台', desc: '【隱藏成就】於深夜時段記錄美妝或完成任務', story: '夜深人靜的梳妝台前，是屬於你最療癒的 Me Time。', target: 1, metric: 'secretMidnight', secret: true },
   { id: 'com_4', category: 'Community', rarity: 'Limited', icon: '✺', name: 'S1 璀璨星辰', desc: '【賽季限定】完成 S1 賽季挑戰活動', story: '見證 NOVERDUE 啟航的榮耀限定印記（可累積次數）。', target: 1, metric: 'seasonCount', repeatable: true }
-  ];
-   
-  const RARITY_STYLES = {
-    Common:    { label: '普通 Common', badge: 'text-zinc-300 border-zinc-500/40 bg-zinc-800/40', orb: 'from-zinc-200 to-zinc-500' },
-    Rare:      { label: '稀有 Rare', badge: 'text-sky-300 border-sky-400/40 bg-sky-900/30', orb: 'from-sky-200 to-blue-600' },
-    Epic:      { label: '史詩 Epic', badge: 'text-purple-300 border-purple-400/50 bg-purple-900/30', orb: 'from-purple-200 to-indigo-600' },
-    Legendary: { label: '傳說 Legendary', badge: 'text-[#f1df9d] border-[#f1df9d]/60 bg-[#3a2e14]/50', orb: 'from-[#fff2b2] to-[#b8860b]' },
-    Limited:   { label: '限定 Limited', badge: 'text-[#e6c8b7] border-[#e6c8b7]/60 bg-[#3b221e]/60', orb: 'from-[#f5d5c8] to-[#a85d48]' }
-  };
-   
-  const FRAME_OPTIONS = [
-    { id: 'frame-default', name: '極簡黑曜', reqLv: 1, desc: '預設經典框' },
-    { id: 'frame-silver', name: '星耀銀框', reqLv: 3, desc: 'Lv.3 解鎖' },
-    { id: 'frame-champagne', name: '香檳玫瑰金', reqLv: 5, desc: 'Lv.5 解鎖' },
-    { id: 'frame-blackgold', name: '黑金尊爵框', reqLv: 10, desc: 'Lv.10 解鎖' }
-  ];
-   
-  const BG_OPTIONS = [
-    { id: 'bg-theme-noir', name: '純粹黑', reqLv: 1 },
-    { id: 'bg-theme-velvet', name: '絲絨暮光', reqLv: 2 },
-    { id: 'bg-theme-atelier', name: '高訂沙龍', reqLv: 6 }
-  ];
-   
-  let appState = {
-    currentUser: null,
-    users: [],
-    products: [],
-    collections: ['全部', '日常必備', '底妝精選', '晚間修護'],
-    activeTab: 'dashboard',
-    selectedCollection: '全部',
-    selectedProductId: null,
-    selectedRecommendTone: '暖色調',
-    tempRating: 5,
-   
-    gamification: {
-      exp: 0,
-      level: 1,
-      expLogs: [],
-      unlockedBadges: {},
-      seriesRewardClaimed: {},
-      featuredBadges: [],
-      customization: {
-        frame: 'frame-default',
-        bg: 'bg-theme-noir',
-        specialTitle: ''
-      },
-      stats: {
-        usageLogs: 0,
-        skinChecks: 0,
-        aiApplied: 0,
-        communityPosts: 0,
-        seasonCount: 0,
-        secretMidnight: 0
-      },
-      weeklyQuests: {
-        weekKey: '',
-        claimed: {}
-      },
-      weeklySnapshot: null,
-      journey: [],
-      animationsEnabled: true
-    },
-    communityReviews: [
-      {
-        id: 'cr_seed_1',
-        authorAlias: '匿名美妝鑑賞家 #804',
-        level: 14,
-        trustTier: 'T2 Reviewer',
-        skinType: '偏乾肌',
-        productName: 'CHANEL 原生美肌微滴水粉底',
-        rating: 5,
-        content: '偏乾肌秋冬使用超級服貼！在冷氣房待一整天也不會起皮卡粉，搭配 PAO 開封倒數提醒很安心。',
-        createdAt: '2026-11-20',
-        reports: 0
-      },
-      {
-        id: 'cr_seed_2',
-        authorAlias: '匿名美妝收藏家 #219',
-        level: 25,
-        trustTier: 'T3 Senior Reviewer',
-        skinType: '泛紅敏感',
-        productName: 'SHISEIDO 紅妍肌活露',
-        rating: 5,
-        content: '換季泛紅敏感時濕敷非常有感，已空瓶兩罐並完成封存紀錄。',
-        createdAt: '2026-11-22',
-        reports: 0
-      },
-      {
-        id: 'cr_seed_3',
-        authorAlias: '匿名美妝探索者 #512',
-        level: 11,
-        trustTier: 'T2 Reviewer',
-        skinType: '偏油肌',
-        productName: 'DIOR 超完美持久柔霧粉底液',
-        rating: 4,
-        content: 'T字部位偏油肌實測控油力很不錯，建議搭配定妝噴霧持妝整天。',
-        createdAt: '2026-11-25',
-        reports: 0
-      }
-    ],
-    communitySkinFilter: 'ALL',
-    encyclopediaFilter: 'ALL'
-  };
-   
-  function getWeekKey() {
-    const now = new Date();
-    const onejan = new Date(now.getFullYear(), 0, 1);
-    const week = Math.ceil((((now - onejan) / 86400000) + onejan.getDay() + 1) / 7);
-    return `${now.getFullYear()}-W${week}`;
-  }
-   
-  function normalizeProductForAI(product) {
-    return {
-      ...product,
-      category: product.category || '',
-      tone: product.tone || '',
-      zone: product.zone || '',
-      paoMonths: Number(product.paoMonths) || 0,
-      openedDate: product.openedDate || '',
-      price: Number(product.price) || 0,
-      useCount: Number(product.useCount) || 0
-    };
-  }
-   
-  // ==========================================================================
-  // DATE INPUT & CALENDAR PICKER HELPER (支援鍵盤打字 + 點選日曆)
-  // ==========================================================================
-  function formatDateInput(inputEl) {
-    let digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
-    if (digits.length >= 5 && digits.length <= 6) {
-        inputEl.value = `${digits.slice(0, 4)}-${digits.slice(4)}`;
-      } else if (digits.length >= 7) {
-        inputEl.value = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+];
+
+window.onFirebaseBoxDataReceived = function(rawData) {
+  if (!rawData || typeof rawData !== 'object') return;
+
+  // 支援根目錄直接放 1~20 格，或放在 zones / box 節點下
+  const zonesSource = rawData.zones || rawData.box || rawData;
+  const syncedMap = JSON.parse(localStorage.getItem(LAST_SYNCED_CYCLES_KEY) || '{}');
+  let hasAnyProductUpdated = false;
+  let syncedMapChanged = false;
+
+  for (let i = 1; i <= 20; i++) {
+    // 相容同學硬體端可能使用的命名： "1", "zone1", "zone_1", "grid1", "slot1"
+    const node =
+      zonesSource[String(i)] ??
+      zonesSource[`zone${i}`] ??
+      zonesSource[`zone_${i}`] ??
+      zonesSource[`grid${i}`] ??
+      zonesSource[`slot${i}`];
+
+    if (node === undefined || node === null) continue;
+
+    // 取得該格累計「拿取＋放入」次數（若硬體直接存數字或物件皆可讀取）
+    const currentCycle = typeof node === 'number'
+      ? node
+      : Number(node.cycleCount ?? node.count ?? node.takeCount ?? node.uses ?? 0);
+
+    if (Number.isNaN(currentCycle)) continue;
+
+    const zoneKey = `${i}區`;
+
+    // 首次連線初始化基準值，避免剛打開網頁就把歷史總數重複加進來
+    if (syncedMap[zoneKey] === undefined) {
+      syncedMap[zoneKey] = currentCycle;
+      syncedMapChanged = true;
+      continue;
+    }
+
+    const prevCycle = Number(syncedMap[zoneKey]) || 0;
+    const diff = currentCycle - prevCycle;
+
+    if (diff > 0) {
+      syncedMap[zoneKey] = currentCycle;
+      syncedMapChanged = true;
+
+      // 尋找該格位「正在使用中且未過期」的商品
+      const targetProduct = (appState.products || []).find(
+        p => p.zone === zoneKey && p.status === 'using' && !isProductExpired(p)
+      );
+
+      if (targetProduct) {
+        targetProduct.useCount = (Number(targetProduct.useCount) || 0) + diff;
+        hasAnyProductUpdated = true;
+
+        // 觸發每日首次打卡經驗值（沿用防重複刷取機制）
+        const todayStr = new Date().toISOString().slice(0, 10);
+        grantEXP(5, `智慧收納盒感應：${targetProduct.name}`, `use_${targetProduct.id}_${todayStr}`);
+
+        const cpuInfo = getCostPerUseInfo(targetProduct);
+        showToast(
+          cpuInfo.hasPrice
+            ? `📦 ${zoneKey}「${targetProduct.name}」自動計次（累計 ${targetProduct.useCount} 次，單次 ${cpuInfo.displayText}）`
+            : `📦 ${zoneKey}「${targetProduct.name}」自動記錄使用（累計 ${targetProduct.useCount} 次）`
+        );
       } else {
-        inputEl.value = digits;
+        console.log(`[硬體感應] ${zoneKey} 偵測到拿取放入 (+${diff})，但 App 內該格目前無使用中商品`);
+      }
     }
   }
+
+  if (syncedMapChanged) {
+    localStorage.setItem(LAST_SYNCED_CYCLES_KEY, JSON.stringify(syncedMap));
+  }
+
+  if (hasAnyProductUpdated) {
+    appState.gamification.stats.usageLogs = getValidDailyUsageCount();
+    evaluateAllBadges();
+    saveData(); // 同步更新至 Render 後端與 MongoDB
+    renderAll();
+  }
+};
+
+const RARITY_STYLES = {
+  Common:    { label: '普通 Common', badge: 'text-zinc-300 border-zinc-500/40 bg-zinc-800/40', orb: 'from-zinc-200 to-zinc-500' },
+  Rare:      { label: '稀有 Rare', badge: 'text-sky-300 border-sky-400/40 bg-sky-900/30', orb: 'from-sky-200 to-blue-600' },
+  Epic:      { label: '史詩 Epic', badge: 'text-purple-300 border-purple-400/50 bg-purple-900/30', orb: 'from-purple-200 to-indigo-600' },
+  Legendary: { label: '傳說 Legendary', badge: 'text-[#f1df9d] border-[#f1df9d]/60 bg-[#3a2e14]/50', orb: 'from-[#fff2b2] to-[#b8860b]' },
+  Limited:   { label: '限定 Limited', badge: 'text-[#e6c8b7] border-[#e6c8b7]/60 bg-[#3b221e]/60', orb: 'from-[#f5d5c8] to-[#a85d48]' }
+};
    
-  function openCalendarPicker(pickerId, textInputId) {
-    const picker = document.getElementById(pickerId);
-    const textInput = document.getElementById(textInputId);
-    if (!picker) return;
+const FRAME_OPTIONS = [
+  { id: 'frame-default', name: '極簡黑曜', reqLv: 1, desc: '預設經典框' },
+  { id: 'frame-silver', name: '星耀銀框', reqLv: 3, desc: 'Lv.3 解鎖' },
+  { id: 'frame-champagne', name: '香檳玫瑰金', reqLv: 5, desc: 'Lv.5 解鎖' },
+  { id: 'frame-blackgold', name: '黑金尊爵框', reqLv: 10, desc: 'Lv.10 解鎖' }
+];
    
-    if (textInput && /^\d{4}-\d{2}-\d{2}$/.test(textInput.value)) {
-      picker.value = textInput.value;
+const BG_OPTIONS = [
+  { id: 'bg-theme-noir', name: '純粹黑', reqLv: 1 },
+  { id: 'bg-theme-velvet', name: '絲絨暮光', reqLv: 2 },
+  { id: 'bg-theme-atelier', name: '高訂沙龍', reqLv: 6 }
+];
+   
+let appState = {
+  currentUser: null,
+  users: [],
+  products: [],
+  collections: ['全部', '日常必備', '底妝精選', '晚間修護'],
+  activeTab: 'dashboard',
+  selectedCollection: '全部',
+  selectedProductId: null,
+  selectedRecommendTone: '暖色調',
+  tempRating: 5,
+   
+  gamification: {
+    exp: 0,
+    level: 1,
+    expLogs: [],
+    unlockedBadges: {},
+    seriesRewardClaimed: {},
+    featuredBadges: [],
+    customization: {
+      frame: 'frame-default',
+      bg: 'bg-theme-noir',
+      specialTitle: ''
+    },
+    stats: {
+      usageLogs: 0,
+      skinChecks: 0,
+      aiApplied: 0,
+      communityPosts: 0,
+      seasonCount: 0,
+      secretMidnight: 0
+    },
+    weeklyQuests: {
+      weekKey: '',
+      claimed: {}
+    },
+    weeklySnapshot: null,
+    journey: [],
+    animationsEnabled: true
+  },
+  communityReviews: [
+    {
+      id: 'cr_seed_1',
+      authorAlias: '匿名美妝鑑賞家 #804',
+      level: 14,
+      trustTier: 'T2 Reviewer',
+      skinType: '偏乾肌',
+      productName: 'CHANEL 原生美肌微滴水粉底',
+      rating: 5,
+      content: '偏乾肌秋冬使用超級服貼！在冷氣房待一整天也不會起皮卡粉，搭配 PAO 開封倒數提醒很安心。',
+      createdAt: '2026-11-20',
+      reports: 0
+    },
+    {
+      id: 'cr_seed_2',
+      authorAlias: '匿名美妝收藏家 #219',
+      level: 25,
+      trustTier: 'T3 Senior Reviewer',
+      skinType: '泛紅敏感',
+      productName: 'SHISEIDO 紅妍肌活露',
+      rating: 5,
+      content: '換季泛紅敏感時濕敷非常有感，已空瓶兩罐並完成封存紀錄。',
+      createdAt: '2026-11-22',
+      reports: 0
+    },
+    {
+      id: 'cr_seed_3',
+      authorAlias: '匿名美妝探索者 #512',
+      level: 11,
+      trustTier: 'T2 Reviewer',
+      skinType: '偏油肌',
+      productName: 'DIOR 超完美持久柔霧粉底液',
+      rating: 4,
+      content: 'T字部位偏油肌實測控油力很不錯，建議搭配定妝噴霧持妝整天。',
+      createdAt: '2026-11-25',
+      reports: 0
     }
+  ],
+  communitySkinFilter: 'ALL',
+  encyclopediaFilter: 'ALL'
+};
    
-    if (typeof picker.showPicker === 'function') {
-      picker.showPicker();
-    } else {
-      picker.focus();
-      picker.click();
+function getWeekKey() {
+  const now = new Date();
+  const onejan = new Date(now.getFullYear(), 0, 1);
+  const week = Math.ceil((((now - onejan) / 86400000) + onejan.getDay() + 1) / 7);
+  return `${now.getFullYear()}-W${week}`;
+}
+   
+function normalizeZone(zoneStr) {
+  const num = parseInt(String(zoneStr || '').replace(/\D/g, ''), 10);
+  return (num >= 1 && num <= 20) ? `${num}區` : '1區';
+}
+
+function normalizeProductForAI(product) {
+  return {
+    ...product,
+    category: product.category || '',
+    tone: product.tone || '',
+    zone: normalizeZone(product.zone),
+    paoMonths: Number(product.paoMonths) || 0,
+    openedDate: product.openedDate || '',
+    price: Number(product.price) || 0,
+    useCount: Number(product.useCount) || 0
+  };
+}
+
+// ==========================================================================
+// 20-GRID STORAGE ZONE SYSTEM (1區 ~ 20區 動態選單與狀態顯示)
+// ==========================================================================
+function renderZoneSelectOptions(selectId, preferredZone = null, excludeProductId = null) {
+  const selectEl = document.getElementById(selectId);
+  if (!selectEl) return;
+
+  const zoneUsageMap = {};
+  (appState.products || []).forEach(p => {
+    if (p.id !== excludeProductId && p.status === 'using' && !isProductExpired(p) && p.zone) {
+      const z = normalizeZone(p.zone);
+      zoneUsageMap[z] = `${p.brand} ${p.name}`;
+    }
+  });
+
+  let targetZone = preferredZone ? normalizeZone(preferredZone) : null;
+  if (!targetZone || zoneUsageMap[targetZone]) {
+    for (let i = 1; i <= 20; i++) {
+      if (!zoneUsageMap[`${i}區`]) {
+        targetZone = `${i}區`;
+        break;
+      }
     }
   }
-   
-  function syncPickerToText(pickerEl, textInputId) {
-    const textInput = document.getElementById(textInputId);
-    if (textInput && pickerEl.value) {
-      textInput.value = pickerEl.value;
-    }
+
+  let optionsHtml = '';
+  let emptyCount = 0;
+
+  for (let i = 1; i <= 20; i++) {
+    const zoneValue = `${i}區`;
+    const occupiedItem = zoneUsageMap[zoneValue];
+    const isOccupied = Boolean(occupiedItem);
+    if (!isOccupied) emptyCount++;
+
+    const labelText = isOccupied
+      ? `${i}區（已滿：${occupiedItem}）`
+      : `${i}區（空位）`;
+
+    optionsHtml += `<option value="${zoneValue}" ${isOccupied ? 'disabled' : ''} ${zoneValue === targetZone ? 'selected' : ''}>${labelText}</option>`;
   }
-   
-  function isValidDateString(dateStr) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
-    const d = new Date(dateStr);
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
+
+  if (emptyCount === 0) {
+    optionsHtml = `<option value="" disabled selected>⚠ 20 格收納盒已全滿（請先將舊商品標示為完用）</option>` + optionsHtml;
   }
+
+  selectEl.innerHTML = optionsHtml;
+}
+
+function findZoneOccupant(zoneStr, excludeProductId = null) {
+  const normalizedZone = normalizeZone(zoneStr);
+  return (appState.products || []).find(
+    p => p.id !== excludeProductId &&
+         normalizeZone(p.zone) === normalizedZone &&
+         p.status === 'using' &&
+         !isProductExpired(p)
+  ) || null;
+}
+
+// ==========================================================================
+// DATE INPUT & CALENDAR PICKER HELPER (支援鍵盤打字 + 點選日曆)
+// ==========================================================================
+function formatDateInput(inputEl) {
+  let digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
+  if (digits.length >= 5 && digits.length <= 6) {
+    inputEl.value = `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  } else if (digits.length >= 7) {
+    inputEl.value = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+  } else {
+    inputEl.value = digits;
+  }
+}
    
-  // ==========================================================================
-  // COST PER USE (單次使用成本計算引擎)
-  // ==========================================================================
-  function getCostPerUseInfo(product) {
-    const price = Number(product.price) || 0;
-    const useCount = Number(product.useCount) || 0;
-    if (price <= 0) {
-      return {
-        hasPrice: false,
-        price: 0,
-        useCount,
-        costPerUse: null,
-        displayText: '未設定價格'
-      };
-    }
-    const effectiveUses = Math.max(1, useCount);
-    const cpu = Math.round((price / effectiveUses) * 10) / 10;
-    const formattedCpu = Number.isInteger(cpu) ? cpu.toLocaleString() : cpu.toFixed(1);
+function openCalendarPicker(pickerId, textInputId) {
+  const picker = document.getElementById(pickerId);
+  const textInput = document.getElementById(textInputId);
+  if (!picker) return;
+   
+  if (textInput && /^\d{4}-\d{2}-\d{2}$/.test(textInput.value)) {
+    picker.value = textInput.value;
+  }
+  
+  if (typeof picker.showPicker === 'function') {
+    picker.showPicker();
+  } else {
+    picker.focus();
+    picker.click();
+  }
+}
+   
+function syncPickerToText(pickerEl, textInputId) {
+  const textInput = document.getElementById(textInputId);
+  if (textInput && pickerEl.value) {
+    textInput.value = pickerEl.value;
+  }
+}
+   
+function isValidDateString(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const d = new Date(dateStr);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
+}
+   
+// ==========================================================================
+// COST PER USE (單次使用成本計算引擎)
+// ==========================================================================
+function getCostPerUseInfo(product) {
+  const price = Number(product.price) || 0;
+  const useCount = Number(product.useCount) || 0;
+  if (price <= 0) {
     return {
-      hasPrice: true,
-      price,
+      hasPrice: false,
+      price: 0,
       useCount,
-      costPerUse: cpu,
-      displayText: useCount === 0
-        ? `NT$ ${price.toLocaleString()} / 尚未打卡`
-        : `NT$ ${formattedCpu} / 次`
+      costPerUse: null,
+      displayText: '未設定價格'
     };
   }
+  const effectiveUses = Math.max(1, useCount);
+  const cpu = Math.round((price / effectiveUses) * 10) / 10;
+  const formattedCpu = Number.isInteger(cpu) ? cpu.toLocaleString() : cpu.toFixed(1);
+  return {
+    hasPrice: true,
+    price,
+    useCount,
+    costPerUse: cpu,
+    displayText: useCount === 0
+      ? `NT$ ${price.toLocaleString()} / 尚未打卡`
+      : `NT$ ${formattedCpu} / 次`
+  };
+}
    
   // ==========================================================================
   // 1. PAO (Period After Opening) 雙軌效期計算引擎（含過期不可開封防護）
@@ -735,48 +879,7 @@ const BADGE_CATALOG = [
   }
    
   function seedInitialData() {
-    appState.products = [
-      {
-        id: 'p1',
-        brand: 'CHANEL',
-        name: '香奈兒原生美肌微滴水粉底',
-        expiry: '2027-06-15',
-        paoMonths: 12,
-        openedDate: '2026-01-10',
-        price: 2700,
-        useCount: 18,
-        category: '粉底液',
-        tone: '暖色調',
-        zone: 'A區',
-        status: 'using',
-        collections: ['底妝精選', '日常必備'],
-        notes: '輕薄自然，透亮水潤質感',
-        rating: 5,
-        review: '非常適合日常清透妝容，多次回購！',
-        photo: '',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'p2',
-        brand: 'DIOR',
-        name: '癮誘粉漾潤唇膏',
-        expiry: '2027-08-05',
-        paoMonths: 12,
-        openedDate: '',
-        price: 1400,
-        useCount: 7,
-        category: '口紅',
-        tone: '暖色調',
-        zone: 'B區',
-        status: 'using',
-        collections: ['日常必備'],
-        notes: '自然潤色，素顏百搭',
-        rating: 0,
-        review: '',
-        photo: '',
-        createdAt: new Date().toISOString()
-      }
-    ];
+    appState.products = []; // 預設清空，不建立範例商品
     appState.gamification.journey = [
       { id: 'j_init', type: 'join', title: '加入 NOVERDUE 美妝誌', detail: '開啟專屬美妝收藏、PAO 雙軌倒數與單次使用成本追蹤', date: new Date().toISOString().slice(0, 10) }
     ];
@@ -1052,6 +1155,7 @@ function renderAll() {
   renderAIRecommendation();
   renderCommunitySection();
   renderProfilePage();
+  renderZoneSelectOptions('input-zone', null);
 }
    
 function applyAnimationPreference() {
@@ -1589,1164 +1693,1215 @@ function renderProductsList() {
   usingContainer.innerHTML = usingItems.length ? usingItems.map(p => productCard(p, false)).join('') : emptyState(keyword, false);
   archiveContainer.innerHTML = archivedItems.length ? archivedItems.map(p => productCard(p, true)).join('') : emptyState(keyword, true);
 }
+  
+  function renderRecordsAndCollections() {
+    const tabBar = document.getElementById('collections-tab-bar');
+    if (tabBar) {
+      tabBar.innerHTML = (appState.collections || []).map(col => `
+        <button onclick="setCollectionFilter('${col}')"
+          class="px-3.5 py-1.5 rounded-full text-xs transition whitespace-nowrap ${
+            appState.selectedCollection === col
+              ? 'bg-white text-black font-medium'
+              : 'bg-brand-card text-brand-subtext border border-brand-border/60 hover:text-white'
+          }">${col}</button>
+      `).join('');
+    }
+  
+    let list = appState.products || [];
+    if (appState.selectedCollection !== '全部') {
+      list = list.filter(p => Array.isArray(p.collections) && p.collections.includes(appState.selectedCollection));
+    }
+  
+    const recordsList = document.getElementById('records-list');
+    if (!recordsList) return;
+    if (!list.length) {
+      recordsList.innerHTML = `<div class="rounded-2xl border border-brand-border/40 bg-brand-card p-8 text-center text-xs text-brand-subtext">這個分類還沒有商品，新增商品後就能在這裡整理心得。</div>`;
+      return;
+    }
+    recordsList.innerHTML = list.map(p => `
+      <div class="rounded-2xl border border-brand-border/60 bg-brand-card p-4 space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-black flex items-center justify-center">
+            ${p.photo ? `<img src="${p.photo}" alt="${p.name}" loading="lazy" class="h-full w-full object-cover">` : `<span class="text-xs text-[#d8b8a5]">${String(p.brand || 'MB').slice(0,2)}</span>`}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] uppercase tracking-wider text-[#cda68e]">${p.brand || ''}</div>
+            <div class="truncate text-sm text-white">${p.name || ''}</div>
+            <div class="text-[10px] text-brand-subtext mt-1">${(p.collections || []).filter(c => c !== '全部').join(' · ') || '尚未加入分類'} · 已使用 ${p.useCount || 0} 次</div>
+          </div>
+          <button onclick="openReviewModal('${p.id}')" class="shrink-0 rounded-lg border border-brand-border px-2.5 py-1.5 text-[10px] text-white hover:border-[#cda68e]">${p.rating || p.review ? '編輯心得' : '寫心得'}</button>
+        </div>
+        ${p.rating || p.review ? `<div class="rounded-xl border border-[#8d6a5b]/20 bg-black/30 p-3"><div class="text-xs text-[#e6c8b7]">${'★'.repeat(Math.min(5, Number(p.rating) || 0))}<span class="ml-2 text-brand-subtext">${p.rating || 0}/5</span></div><p class="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-brand-subtext">${p.review || '尚未填寫心得文字'}</p></div>` : `<div class="text-[11px] text-brand-subtext">還沒留下心得，點選「寫心得」記錄使用感受 (+20 EXP)。</div>`}
+      </div>
+    `).join('');
+  }
+  
+  // 4. TODAY AI RECOMMENDATION & COMMUNITY (含你原本的冷/暖色調切換功能 + Skin Twin 渲染)
+  function getRecommendationCategory(product) {
+    if (product.category) return product.category;
+    const text = `${product.name || ''} ${product.notes || ''}`.toLowerCase();
+    if (/口紅|唇膏|唇釉|唇彩|lipstick/i.test(text)) return '口紅';
+    if (/眼影|眼彩|彩妝盤|eyeshadow|palette/i.test(text)) return '眼影盤';
+    if (/粉底|底妝|foundation|粉餅|氣墊/i.test(text)) return '粉底液';
+    return '其他';
+  }
+  
+  function getRecommendationTone(product) { return product.tone || '暖色調'; }
+  function getRecommendationZone(product) { return product.zone || '未設定'; }
+  
+  function setRecommendTone(tone) {
+    appState.selectedRecommendTone = tone;
+    renderAIRecommendation();
+  }
    
-   function renderRecordsAndCollections() {
-     const tabBar = document.getElementById('collections-tab-bar');
-     if (tabBar) {
-       tabBar.innerHTML = (appState.collections || []).map(col => `
-         <button onclick="setCollectionFilter('${col}')"
-           class="px-3.5 py-1.5 rounded-full text-xs transition whitespace-nowrap ${
-             appState.selectedCollection === col
-               ? 'bg-white text-black font-medium'
-               : 'bg-brand-card text-brand-subtext border border-brand-border/60 hover:text-white'
-           }">${col}</button>
-       `).join('');
-     }
+  function generateAIRecommendation() {
+    const products = appState.products || [];
+    const targetTone = appState.selectedRecommendTone || '暖色調';
    
-     let list = appState.products || [];
-     if (appState.selectedCollection !== '全部') {
-       list = list.filter(p => Array.isArray(p.collections) && p.collections.includes(appState.selectedCollection));
-     }
+    const scoredProducts = products.map(product => {
+      let score = 0;
+      const expired = isProductExpired(product);
+      const expDays = getDaysToExpiry(product);
+      if (expired) score -= 200;
+      else if (expDays <= 15) score += 50;
+      else if (expDays <= 30) score += 30;
+      if (getRecommendationTone(product) === targetTone) score += 40;
+      if (product.status === 'finished') score -= 200;
+  
+      return {
+        ...product,
+        recommendationCategory: getRecommendationCategory(product),
+        recommendationZone: getRecommendationZone(product),
+        aiScore: score,
+        expired
+      };
+    });
+  
+    const categories = ['粉底液', '眼影盤', '口紅'];
+    const selectedCombo = [];
+    const selectedIds = new Set();
+  
+    categories.forEach(category => {
+      const candidates = scoredProducts
+        .filter(p => p.recommendationCategory === category && !selectedIds.has(p.id) && p.status === 'using' && !p.expired)
+        .sort((a, b) => b.aiScore - a.aiScore);
+      if (candidates.length > 0) {
+        selectedCombo.push(candidates[0]);
+        selectedIds.add(candidates[0].id);
+      }
+    });
+  
+    if (selectedCombo.length === 0) {
+      scoredProducts
+        .filter(p => !selectedIds.has(p.id) && p.status === 'using' && !p.expired)
+        .sort((a, b) => b.aiScore - a.aiScore)
+        .slice(0, 3)
+        .forEach(p => selectedCombo.push(p));
+    }
+  
+    return { themeName: `AI 推薦：${targetTone}日常妝`, targetTone, items: selectedCombo };
+  }
    
-     const recordsList = document.getElementById('records-list');
-     if (!recordsList) return;
-     if (!list.length) {
-       recordsList.innerHTML = `<div class="rounded-2xl border border-brand-border/40 bg-brand-card p-8 text-center text-xs text-brand-subtext">這個分類還沒有商品，新增商品後就能在這裡整理心得。</div>`;
-       return;
-     }
-     recordsList.innerHTML = list.map(p => `
-       <div class="rounded-2xl border border-brand-border/60 bg-brand-card p-4 space-y-3">
-         <div class="flex items-center gap-3">
-           <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-black flex items-center justify-center">
-             ${p.photo ? `<img src="${p.photo}" alt="${p.name}" loading="lazy" class="h-full w-full object-cover">` : `<span class="text-xs text-[#d8b8a5]">${String(p.brand || 'MB').slice(0,2)}</span>`}
-           </div>
-           <div class="min-w-0 flex-1">
-             <div class="text-[10px] uppercase tracking-wider text-[#cda68e]">${p.brand || ''}</div>
-             <div class="truncate text-sm text-white">${p.name || ''}</div>
-             <div class="text-[10px] text-brand-subtext mt-1">${(p.collections || []).filter(c => c !== '全部').join(' · ') || '尚未加入分類'} · 已使用 ${p.useCount || 0} 次</div>
-           </div>
-           <button onclick="openReviewModal('${p.id}')" class="shrink-0 rounded-lg border border-brand-border px-2.5 py-1.5 text-[10px] text-white hover:border-[#cda68e]">${p.rating || p.review ? '編輯心得' : '寫心得'}</button>
-         </div>
-         ${p.rating || p.review ? `<div class="rounded-xl border border-[#8d6a5b]/20 bg-black/30 p-3"><div class="text-xs text-[#e6c8b7]">${'★'.repeat(Math.min(5, Number(p.rating) || 0))}<span class="ml-2 text-brand-subtext">${p.rating || 0}/5</span></div><p class="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-brand-subtext">${p.review || '尚未填寫心得文字'}</p></div>` : `<div class="text-[11px] text-brand-subtext">還沒留下心得，點選「寫心得」記錄使用感受 (+20 EXP)。</div>`}
-       </div>
-     `).join('');
-   }
+  function renderAIRecommendation() {
+    const container = document.getElementById('ai-combo-result');
+    if (!container) return;
+  
+    const recommendation = generateAIRecommendation();
+    const tones = ['暖色調', '冷色調', '中性色調'];
+    const toneSwitcherHtml = `
+      <div class="flex items-center gap-1.5 mb-3">
+        ${tones.map(t => `
+          <button onclick="setRecommendTone('${t}')"
+            class="px-3 py-1 rounded-full text-[11px] transition ${
+              recommendation.targetTone === t
+                ? 'bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold'
+                : 'bg-[#2c2c2e] text-brand-subtext hover:text-white'
+            }">${t}</button>
+        `).join('')}
+      </div>
+    `;
    
-   // 4. TODAY AI RECOMMENDATION & COMMUNITY (含你原本的冷/暖色調切換功能 + Skin Twin 渲染)
-   function getRecommendationCategory(product) {
-     if (product.category) return product.category;
-     const text = `${product.name || ''} ${product.notes || ''}`.toLowerCase();
-     if (/口紅|唇膏|唇釉|唇彩|lipstick/i.test(text)) return '口紅';
-     if (/眼影|眼彩|彩妝盤|eyeshadow|palette/i.test(text)) return '眼影盤';
-     if (/粉底|底妝|foundation|粉餅|氣墊/i.test(text)) return '粉底液';
-     return '其他';
-   }
+    if (recommendation.items.length === 0) {
+      container.innerHTML = `
+        <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-6 text-center">
+          ${toneSwitcherHtml}
+          <div class="text-3xl mb-3">📦</div>
+          <div class="text-sm text-white mb-1">目前沒有可推薦的有效期內商品</div>
+          <button onclick="switchTab('add')" class="mt-3 px-4 py-2 rounded-xl bg-white text-black text-xs font-medium">新增化妝品</button>
+        </div>`;
+      return;
+    }
    
-   function getRecommendationTone(product) { return product.tone || '暖色調'; }
-   function getRecommendationZone(product) { return product.zone || '未設定'; }
+    const neededZones = [...new Set(recommendation.items.map(item => item.recommendationZone))].join('、');
+    const itemRows = recommendation.items.map(item => `
+      <div onclick="openProductDetail('${item.id}')" class="bg-[#2c2c2e] p-3 rounded-xl flex items-center cursor-pointer hover:bg-brand-cardHover transition">
+        <div class="w-10 h-10 rounded-lg bg-black border border-brand-border overflow-hidden flex items-center justify-center shrink-0 mr-3">
+          ${item.photo ? `<img src="${item.photo}" class="w-full h-full object-cover">` : `<span class="text-[10px] text-brand-subtext">${(item.brand || 'MB').substring(0,2)}</span>`}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center">
+            <span class="bg-[#3a3a3c] text-white text-[10px] font-semibold px-1.5 py-1 rounded-md mr-2">${item.recommendationZone}</span>
+            <span class="text-sm text-white truncate">${item.name}</span>
+          </div>
+          <div class="text-[10px] text-brand-subtext mt-1">${item.recommendationCategory} · ${getRecommendationTone(item)}</div>
+        </div>
+      </div>`).join('');
    
-   function setRecommendTone(tone) {
-     appState.selectedRecommendTone = tone;
-     renderAIRecommendation();
-   }
+    container.innerHTML = `
+      <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-5 shadow-xl">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-[11px] text-brand-subtext font-semibold tracking-widest">DAILY LOOK</span>
+          <span class="text-[10px] text-brand-subtext bg-[#2c2c2e] px-2 py-1 rounded-lg">AI 智慧選配</span>
+        </div>
+        ${toneSwitcherHtml}
+        <h2 class="text-lg font-medium text-white mb-4">${recommendation.themeName}</h2>
+        <div class="space-y-2.5">${itemRows}</div>
+        <div class="mt-4 p-3 bg-[#2c2c2e] rounded-xl flex justify-between items-center">
+          <span class="text-xs text-brand-subtext">拿取區域</span>
+          <span class="text-xs text-white font-semibold">${neededZones}</span>
+        </div>
+        <button onclick="applyCombo()" class="w-full mt-3 py-3 rounded-xl bg-white text-black font-medium text-sm hover:bg-brand-accentHover transition">
+          套用今日妝容組合
+        </button>
+      </div>`;
+  }
+  
+  function applyCombo() {
+    const recommendation = generateAIRecommendation();
+    const names = recommendation.items.map(item => item.name).join('、');
+    appState.gamification.stats.aiApplied += 1;
+    evaluateAllBadges();
+    saveData();
+    renderAll();
+    showToast(names ? `已套用今日妝容：${names}` : '目前沒有可套用的妝容');
+  }
    
-   function generateAIRecommendation() {
-     const products = appState.products || [];
-     const targetTone = appState.selectedRecommendTone || '暖色調';
+  function renderCommunitySection() {
+    const trust = getTrustStatus();
+    const badgeEl = document.getElementById('community-trust-badge');
+    const hintEl = document.getElementById('community-permission-hint');
+    const formEl = document.getElementById('community-form-area');
+    const listEl = document.getElementById('community-reviews-list');
+    const filterTabsEl = document.getElementById('community-skin-filters');
+    const twinBtnEl = document.getElementById('btn-skin-twin-match');
+    const skinSelectEl = document.getElementById('community-skin-tag-select');
+  
+    if (badgeEl) badgeEl.textContent = trust.label;
+    if (hintEl) hintEl.textContent = trust.reason;
+    if (formEl) formEl.classList.toggle('hidden', !trust.canPost);
+  
+    const mySkin = getUserDetectedSkinTag();
+    if (skinSelectEl && !skinSelectEl.dataset.initialized) {
+      skinSelectEl.value = mySkin;
+      skinSelectEl.dataset.initialized = 'true';
+    }
    
-     const scoredProducts = products.map(product => {
-       let score = 0;
-       const expired = isProductExpired(product);
-       const expDays = getDaysToExpiry(product);
-       if (expired) score -= 200;
-       else if (expDays <= 15) score += 50;
-       else if (expDays <= 30) score += 30;
-       if (getRecommendationTone(product) === targetTone) score += 40;
-       if (product.status === 'finished') score -= 200;
+    if (twinBtnEl) {
+      const isTwinActive = appState.communitySkinFilter === mySkin;
+      twinBtnEl.textContent = isTwinActive ? `✓ Skin Twin：${mySkin}` : `🪞 匹配我的膚質 (${mySkin})`;
+      twinBtnEl.className = isTwinActive
+        ? 'text-[11px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold transition'
+        : 'text-[11px] px-2.5 py-1 rounded-full border border-[#cda68e]/60 bg-[#241c1a] text-[#e6c8b7] hover:bg-[#cda68e] hover:text-black transition';
+    }
    
-       return {
-         ...product,
-         recommendationCategory: getRecommendationCategory(product),
-         recommendationZone: getRecommendationZone(product),
-         aiScore: score,
-         expired
-       };
-     });
+    const skinTags = [
+      { id: 'ALL', label: '全部膚質' },
+      { id: '偏乾肌', label: '💧 偏乾肌' },
+      { id: '偏油肌', label: '🌿 偏油肌' },
+      { id: '泛紅敏感', label: '🌸 泛紅敏感' },
+      { id: '正常肌', label: '✨ 正常肌' }
+    ];
    
-     const categories = ['粉底液', '眼影盤', '口紅'];
-     const selectedCombo = [];
-     const selectedIds = new Set();
+    if (filterTabsEl) {
+      filterTabsEl.innerHTML = skinTags.map(tag => `
+        <button onclick="setCommunitySkinFilter('${tag.id}')"
+          class="px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition ${
+            appState.communitySkinFilter === tag.id
+              ? 'bg-white text-black font-medium'
+              : 'bg-black/40 text-brand-subtext border border-brand-border/60 hover:text-white'
+          }">${tag.label}</button>
+      `).join('');
+    }
    
-     categories.forEach(category => {
-       const candidates = scoredProducts
-         .filter(p => p.recommendationCategory === category && !selectedIds.has(p.id) && p.status === 'using' && !p.expired)
-         .sort((a, b) => b.aiScore - a.aiScore);
-       if (candidates.length > 0) {
-         selectedCombo.push(candidates[0]);
-         selectedIds.add(candidates[0].id);
-       }
-     });
+    const visibleReviews = appState.communitySkinFilter === 'ALL'
+      ? appState.communityReviews
+      : appState.communityReviews.filter(r => (r.skinType || '正常肌') === appState.communitySkinFilter);
+  
+    if (listEl) {
+      if (visibleReviews.length === 0) {
+        listEl.innerHTML = `<div class="rounded-2xl bg-black/30 border border-brand-border/40 p-5 text-center text-xs text-brand-subtext">目前尚無「${appState.communitySkinFilter}」的社群心得，歡迎成為第一位分享者！</div>`;
+        return;
+      }
+  
+      listEl.innerHTML = visibleReviews.map(r => {
+        const skinType = r.skinType || '正常肌';
+        const isTwin = skinType === mySkin;
+        return `
+          <div class="rounded-2xl bg-black/40 border ${isTwin ? 'border-[#cda68e]/50' : 'border-brand-border/50'} p-3.5 space-y-2">
+            <div class="flex justify-between items-center">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-medium text-white">${r.authorAlias}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded bg-[#cda68e]/20 text-[#e6c8b7]">Lv.${r.level} · ${r.trustTier}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded ${isTwin ? 'bg-[#e6c8b7] text-black font-semibold' : 'bg-white/10 text-white/80'}">
+                  ${isTwin ? `🪞 Skin Twin · ${skinType}` : skinType}
+                </span>
+              </div>
+              <button onclick="reportCommunityReview('${r.id}')" class="text-[10px] text-brand-subtext hover:text-brand-danger shrink-0">檢舉</button>
+            </div>
+            <div class="text-[11px] text-[#e6c8b7]">品項：${r.productName} · ${'★'.repeat(r.rating)}</div>
+            <p class="text-xs text-brand-subtext leading-relaxed">${r.content}</p>
+            <div class="text-[10px] text-brand-subtext/60 font-mono">${r.createdAt}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
    
-     if (selectedCombo.length === 0) {
-       scoredProducts
-         .filter(p => !selectedIds.has(p.id) && p.status === 'using' && !p.expired)
-         .sort((a, b) => b.aiScore - a.aiScore)
-         .slice(0, 3)
-         .forEach(p => selectedCombo.push(p));
-     }
+  // ==========================================================================
+  // PROFILE PAGE, SHOWCASE & CUSTOMIZATION
+  // ==========================================================================
+  function renderProfilePage() {
+    const lvInfo = calculateLevelFromExp(appState.gamification.exp);
+    const title = getLevelTitle(lvInfo.level);
+    const trust = getTrustStatus();
+    const pct = Math.min(100, Math.round((lvInfo.currentLevelExp / lvInfo.nextLevelExp) * 100));
+  
+    const card = document.getElementById('profile-showcase-card');
+    const cust = appState.gamification.customization;
+    if (card) {
+      card.className = `rounded-3xl p-5 space-y-4 transition-all ${cust.frame || 'frame-default'} ${cust.bg || 'bg-theme-noir'}`;
+    }
    
-     return { themeName: `AI 推薦：${targetTone}日常妝`, targetTone, items: selectedCombo };
-   }
+    document.getElementById('profile-lv-tag').textContent = `Lv.${lvInfo.level} · ${title}`;
+    document.getElementById('profile-trust-tag').textContent = trust.label;
+    document.getElementById('profile-exp-ratio').textContent = `${lvInfo.currentLevelExp} / ${lvInfo.nextLevelExp} EXP`;
+    document.getElementById('profile-exp-bar').style.width = `${pct}%`;
    
-   function renderAIRecommendation() {
-     const container = document.getElementById('ai-combo-result');
-     if (!container) return;
+    const unlockedCount = Object.keys(appState.gamification.unlockedBadges).length;
+    const recordCount = appState.products.filter(p => p.review || p.rating).length + getValidDailyUsageCount();
+    document.getElementById('profile-stat-badges').textContent = `${unlockedCount} / ${BADGE_CATALOG.length}`;
+    document.getElementById('profile-stat-products').textContent = `${appState.products.length} 件`;
+    document.getElementById('profile-stat-records').textContent = `${recordCount} 筆`;
    
-     const recommendation = generateAIRecommendation();
-     const tones = ['暖色調', '冷色調', '中性色調'];
-     const toneSwitcherHtml = `
-       <div class="flex items-center gap-1.5 mb-3">
-         ${tones.map(t => `
-           <button onclick="setRecommendTone('${t}')"
-             class="px-3 py-1 rounded-full text-[11px] transition ${
-               recommendation.targetTone === t
-                 ? 'bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold'
-                 : 'bg-[#2c2c2e] text-brand-subtext hover:text-white'
-             }">${t}</button>
-         `).join('')}
-       </div>
-     `;
+    const authBtn = document.getElementById('profile-auth-btn');
+    const avatarEl = document.getElementById('profile-avatar');
+    const nameEl = document.getElementById('profile-display-name');
+    const subEl = document.getElementById('profile-email-sub');
+    const verifiedEl = document.getElementById('profile-verified-icon');
    
-     if (recommendation.items.length === 0) {
-       container.innerHTML = `
-         <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-6 text-center">
-           ${toneSwitcherHtml}
-           <div class="text-3xl mb-3">📦</div>
-           <div class="text-sm text-white mb-1">目前沒有可推薦的有效期內商品</div>
-           <button onclick="switchTab('add')" class="mt-3 px-4 py-2 rounded-xl bg-white text-black text-xs font-medium">新增化妝品</button>
-         </div>`;
-       return;
-     }
+    if (appState.currentUser) {
+      const u = appState.currentUser;
+      nameEl.textContent = u.name || '美妝會員';
+      subEl.textContent = isGmailVerified() ? 'Gmail 信任認證會員（社群匿名保護中）' : u.email;
+      verifiedEl.classList.toggle('hidden', !isGmailVerified());
+      avatarEl.innerHTML = u.picture
+        ? `<img src="${u.picture}" alt="頭像" class="w-full h-full object-cover">`
+        : (u.name || 'MB').substring(0, 2).toUpperCase();
+      authBtn.textContent = '登出';
+      authBtn.onclick = () => logoutUser();
+      authBtn.className = 'px-3 py-1.5 rounded-xl border border-brand-border text-white text-xs font-medium hover:bg-white/10 transition';
+    } else {
+      nameEl.textContent = '美妝愛好者';
+      subEl.textContent = '訪客模式（登入 Gmail 可解鎖社群評論權限）';
+      verifiedEl.classList.add('hidden');
+      avatarEl.textContent = 'MB';
+      authBtn.textContent = '登入 / 註冊';
+      authBtn.onclick = () => openModal('modal-login');
+      authBtn.className = 'px-3 py-1.5 rounded-xl bg-white text-black text-xs font-semibold hover:bg-brand-accentHover transition';
+    }
    
-     const neededZones = [...new Set(recommendation.items.map(item => item.recommendationZone))].join('、');
-     const itemRows = recommendation.items.map(item => `
-       <div onclick="openProductDetail('${item.id}')" class="bg-[#2c2c2e] p-3 rounded-xl flex items-center cursor-pointer hover:bg-brand-cardHover transition">
-         <div class="w-10 h-10 rounded-lg bg-black border border-brand-border overflow-hidden flex items-center justify-center shrink-0 mr-3">
-           ${item.photo ? `<img src="${item.photo}" class="w-full h-full object-cover">` : `<span class="text-[10px] text-brand-subtext">${(item.brand || 'MB').substring(0,2)}</span>`}
-         </div>
-         <div class="min-w-0 flex-1">
-           <div class="flex items-center">
-             <span class="bg-[#3a3a3c] text-white text-[10px] font-semibold px-1.5 py-1 rounded-md mr-2">${item.recommendationZone}</span>
-             <span class="text-sm text-white truncate">${item.name}</span>
-           </div>
-           <div class="text-[10px] text-brand-subtext mt-1">${item.recommendationCategory} · ${getRecommendationTone(item)}</div>
-         </div>
-       </div>`).join('');
+    const featuredContainer = document.getElementById('profile-featured-badges');
+    const featuredIds = appState.gamification.featuredBadges || [];
+    const slots = [0, 1, 2].map(idx => {
+    const bId = featuredIds[idx];
+    const badge = BADGE_CATALOG.find(b => b.id === bId);
+    if (!badge) {
+      return `<div onclick="openShowcaseSelector()" class="cursor-pointer rounded-2xl border border-dashed border-white/15 bg-black/25 p-2.5 text-center text-[10px] text-brand-subtext hover:border-[#cda68e]">+ 展示欄位</div>`;
+    }
+    const rStyle = RARITY_STYLES[badge.rarity];
+    return `
+      <div onclick="openShowcaseSelector()" class="cursor-pointer rounded-2xl border border-[#cda68e]/50 bg-black/40 p-2.5 text-center space-y-1 hover:scale-[1.03] transition">
+        <div class="w-8 h-8 mx-auto rounded-full bg-gradient-to-br ${rStyle.orb} text-[#1a1312] flex items-center justify-center text-sm">${badge.icon}</div>
+        <div class="text-[11px] font-medium text-white truncate">${badge.name}</div>
+      </div>`;
+    });
+    featuredContainer.innerHTML = slots.join('');
+  
+    document.getElementById('customization-frames').innerHTML = FRAME_OPTIONS.map(f => {
+      const unlocked = lvInfo.level >= f.reqLv;
+      const active = cust.frame === f.id;
+      return `
+        <button onclick="selectCustomization('frame', '${f.id}', ${f.reqLv})"
+          class="p-2.5 rounded-xl border text-left transition ${
+            active ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : unlocked ? 'border-brand-border bg-black/30 hover:border-white/40' : 'border-white/5 bg-black/20 opacity-45'
+          }">
+          <div class="text-xs font-medium text-white">${f.name}</div>
+          <div class="text-[10px] text-brand-subtext">${unlocked ? (active ? '使用中' : '點擊套用') : f.desc}</div>
+        </button>`;
+    }).join('');
+  
+    document.getElementById('customization-bgs').innerHTML = BG_OPTIONS.map(bg => {
+      const unlocked = lvInfo.level >= bg.reqLv;
+      const active = cust.bg === bg.id;
+      return `
+        <button onclick="selectCustomization('bg', '${bg.id}', ${bg.reqLv})"
+          class="p-2 rounded-xl border text-center transition ${
+            active ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : unlocked ? 'border-brand-border bg-black/30' : 'border-white/5 bg-black/20 opacity-45'
+          }">
+          <div class="text-[11px] font-medium text-white">${bg.name}</div>
+          <div class="text-[9px] text-brand-subtext">${unlocked ? (active ? '套用中' : '可選用') : `Lv.${bg.reqLv}`}</div>
+        </button>`;
+    }).join('');
+  }
    
-     container.innerHTML = `
-       <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-5 shadow-xl">
-         <div class="flex justify-between items-center mb-2">
-           <span class="text-[11px] text-brand-subtext font-semibold tracking-widest">DAILY LOOK</span>
-           <span class="text-[10px] text-brand-subtext bg-[#2c2c2e] px-2 py-1 rounded-lg">AI 智慧選配</span>
-         </div>
-         ${toneSwitcherHtml}
-         <h2 class="text-lg font-medium text-white mb-4">${recommendation.themeName}</h2>
-         <div class="space-y-2.5">${itemRows}</div>
-         <div class="mt-4 p-3 bg-[#2c2c2e] rounded-xl flex justify-between items-center">
-           <span class="text-xs text-brand-subtext">拿取區域</span>
-           <span class="text-xs text-white font-semibold">${neededZones}</span>
-         </div>
-         <button onclick="applyCombo()" class="w-full mt-3 py-3 rounded-xl bg-white text-black font-medium text-sm hover:bg-brand-accentHover transition">
-           套用今日妝容組合
-         </button>
-       </div>`;
-   }
-   
-   function applyCombo() {
-     const recommendation = generateAIRecommendation();
-     const names = recommendation.items.map(item => item.name).join('、');
-     appState.gamification.stats.aiApplied += 1;
-     evaluateAllBadges();
-     saveData();
-     renderAll();
-     showToast(names ? `已套用今日妝容：${names}` : '目前沒有可套用的妝容');
-   }
-   
-   function renderCommunitySection() {
-     const trust = getTrustStatus();
-     const badgeEl = document.getElementById('community-trust-badge');
-     const hintEl = document.getElementById('community-permission-hint');
-     const formEl = document.getElementById('community-form-area');
-     const listEl = document.getElementById('community-reviews-list');
-     const filterTabsEl = document.getElementById('community-skin-filters');
-     const twinBtnEl = document.getElementById('btn-skin-twin-match');
-     const skinSelectEl = document.getElementById('community-skin-tag-select');
-   
-     if (badgeEl) badgeEl.textContent = trust.label;
-     if (hintEl) hintEl.textContent = trust.reason;
-     if (formEl) formEl.classList.toggle('hidden', !trust.canPost);
-   
-     const mySkin = getUserDetectedSkinTag();
-     if (skinSelectEl && !skinSelectEl.dataset.initialized) {
-       skinSelectEl.value = mySkin;
-       skinSelectEl.dataset.initialized = 'true';
-     }
-   
-     if (twinBtnEl) {
-       const isTwinActive = appState.communitySkinFilter === mySkin;
-       twinBtnEl.textContent = isTwinActive ? `✓ Skin Twin：${mySkin}` : `🪞 匹配我的膚質 (${mySkin})`;
-       twinBtnEl.className = isTwinActive
-         ? 'text-[11px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] font-semibold transition'
-         : 'text-[11px] px-2.5 py-1 rounded-full border border-[#cda68e]/60 bg-[#241c1a] text-[#e6c8b7] hover:bg-[#cda68e] hover:text-black transition';
-     }
-   
-     const skinTags = [
-       { id: 'ALL', label: '全部膚質' },
-       { id: '偏乾肌', label: '💧 偏乾肌' },
-       { id: '偏油肌', label: '🌿 偏油肌' },
-       { id: '泛紅敏感', label: '🌸 泛紅敏感' },
-       { id: '正常肌', label: '✨ 正常肌' }
-     ];
-   
-     if (filterTabsEl) {
-       filterTabsEl.innerHTML = skinTags.map(tag => `
-         <button onclick="setCommunitySkinFilter('${tag.id}')"
-           class="px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition ${
-             appState.communitySkinFilter === tag.id
-               ? 'bg-white text-black font-medium'
-               : 'bg-black/40 text-brand-subtext border border-brand-border/60 hover:text-white'
-           }">${tag.label}</button>
-       `).join('');
-     }
-   
-     const visibleReviews = appState.communitySkinFilter === 'ALL'
-       ? appState.communityReviews
-       : appState.communityReviews.filter(r => (r.skinType || '正常肌') === appState.communitySkinFilter);
-   
-     if (listEl) {
-       if (visibleReviews.length === 0) {
-         listEl.innerHTML = `<div class="rounded-2xl bg-black/30 border border-brand-border/40 p-5 text-center text-xs text-brand-subtext">目前尚無「${appState.communitySkinFilter}」的社群心得，歡迎成為第一位分享者！</div>`;
-         return;
-       }
-   
-       listEl.innerHTML = visibleReviews.map(r => {
-         const skinType = r.skinType || '正常肌';
-         const isTwin = skinType === mySkin;
-         return `
-           <div class="rounded-2xl bg-black/40 border ${isTwin ? 'border-[#cda68e]/50' : 'border-brand-border/50'} p-3.5 space-y-2">
-             <div class="flex justify-between items-center">
-               <div class="flex flex-wrap items-center gap-1.5">
-                 <span class="text-xs font-medium text-white">${r.authorAlias}</span>
-                 <span class="text-[9px] px-1.5 py-0.5 rounded bg-[#cda68e]/20 text-[#e6c8b7]">Lv.${r.level} · ${r.trustTier}</span>
-                 <span class="text-[9px] px-1.5 py-0.5 rounded ${isTwin ? 'bg-[#e6c8b7] text-black font-semibold' : 'bg-white/10 text-white/80'}">
-                   ${isTwin ? `🪞 Skin Twin · ${skinType}` : skinType}
-                 </span>
-               </div>
-               <button onclick="reportCommunityReview('${r.id}')" class="text-[10px] text-brand-subtext hover:text-brand-danger shrink-0">檢舉</button>
-             </div>
-             <div class="text-[11px] text-[#e6c8b7]">品項：${r.productName} · ${'★'.repeat(r.rating)}</div>
-             <p class="text-xs text-brand-subtext leading-relaxed">${r.content}</p>
-             <div class="text-[10px] text-brand-subtext/60 font-mono">${r.createdAt}</div>
-           </div>
-         `;
-       }).join('');
-     }
-   }
-   
-   // ==========================================================================
-   // PROFILE PAGE, SHOWCASE & CUSTOMIZATION
-   // ==========================================================================
-   function renderProfilePage() {
-     const lvInfo = calculateLevelFromExp(appState.gamification.exp);
-     const title = getLevelTitle(lvInfo.level);
-     const trust = getTrustStatus();
-     const pct = Math.min(100, Math.round((lvInfo.currentLevelExp / lvInfo.nextLevelExp) * 100));
-   
-     const card = document.getElementById('profile-showcase-card');
-     const cust = appState.gamification.customization;
-     if (card) {
-       card.className = `rounded-3xl p-5 space-y-4 transition-all ${cust.frame || 'frame-default'} ${cust.bg || 'bg-theme-noir'}`;
-     }
-   
-     document.getElementById('profile-lv-tag').textContent = `Lv.${lvInfo.level} · ${title}`;
-     document.getElementById('profile-trust-tag').textContent = trust.label;
-     document.getElementById('profile-exp-ratio').textContent = `${lvInfo.currentLevelExp} / ${lvInfo.nextLevelExp} EXP`;
-     document.getElementById('profile-exp-bar').style.width = `${pct}%`;
-   
-     const unlockedCount = Object.keys(appState.gamification.unlockedBadges).length;
-     const recordCount = appState.products.filter(p => p.review || p.rating).length + getValidDailyUsageCount();
-     document.getElementById('profile-stat-badges').textContent = `${unlockedCount} / ${BADGE_CATALOG.length}`;
-     document.getElementById('profile-stat-products').textContent = `${appState.products.length} 件`;
-     document.getElementById('profile-stat-records').textContent = `${recordCount} 筆`;
-   
-     const authBtn = document.getElementById('profile-auth-btn');
-     const avatarEl = document.getElementById('profile-avatar');
-     const nameEl = document.getElementById('profile-display-name');
-     const subEl = document.getElementById('profile-email-sub');
-     const verifiedEl = document.getElementById('profile-verified-icon');
-   
-     if (appState.currentUser) {
-       const u = appState.currentUser;
-       nameEl.textContent = u.name || '美妝會員';
-       subEl.textContent = isGmailVerified() ? 'Gmail 信任認證會員（社群匿名保護中）' : u.email;
-       verifiedEl.classList.toggle('hidden', !isGmailVerified());
-       avatarEl.innerHTML = u.picture
-         ? `<img src="${u.picture}" alt="頭像" class="w-full h-full object-cover">`
-         : (u.name || 'MB').substring(0, 2).toUpperCase();
-       authBtn.textContent = '登出';
-       authBtn.onclick = () => logoutUser();
-       authBtn.className = 'px-3 py-1.5 rounded-xl border border-brand-border text-white text-xs font-medium hover:bg-white/10 transition';
-     } else {
-       nameEl.textContent = '美妝愛好者';
-       subEl.textContent = '訪客模式（登入 Gmail 可解鎖社群評論權限）';
-       verifiedEl.classList.add('hidden');
-       avatarEl.textContent = 'MB';
-       authBtn.textContent = '登入 / 註冊';
-       authBtn.onclick = () => openModal('modal-login');
-       authBtn.className = 'px-3 py-1.5 rounded-xl bg-white text-black text-xs font-semibold hover:bg-brand-accentHover transition';
-     }
-   
-     const featuredContainer = document.getElementById('profile-featured-badges');
-     const featuredIds = appState.gamification.featuredBadges || [];
-     const slots = [0, 1, 2].map(idx => {
-       const bId = featuredIds[idx];
-       const badge = BADGE_CATALOG.find(b => b.id === bId);
-       if (!badge) {
-         return `<div onclick="openShowcaseSelector()" class="cursor-pointer rounded-2xl border border-dashed border-white/15 bg-black/25 p-2.5 text-center text-[10px] text-brand-subtext hover:border-[#cda68e]">+ 展示欄位</div>`;
-       }
-       const rStyle = RARITY_STYLES[badge.rarity];
-       return `
-         <div onclick="openShowcaseSelector()" class="cursor-pointer rounded-2xl border border-[#cda68e]/50 bg-black/40 p-2.5 text-center space-y-1 hover:scale-[1.03] transition">
-           <div class="w-8 h-8 mx-auto rounded-full bg-gradient-to-br ${rStyle.orb} text-[#1a1312] flex items-center justify-center text-sm">${badge.icon}</div>
-           <div class="text-[11px] font-medium text-white truncate">${badge.name}</div>
-         </div>`;
-     });
-     featuredContainer.innerHTML = slots.join('');
-   
-     document.getElementById('customization-frames').innerHTML = FRAME_OPTIONS.map(f => {
-       const unlocked = lvInfo.level >= f.reqLv;
-       const active = cust.frame === f.id;
-       return `
-         <button onclick="selectCustomization('frame', '${f.id}', ${f.reqLv})"
-           class="p-2.5 rounded-xl border text-left transition ${
-             active ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : unlocked ? 'border-brand-border bg-black/30 hover:border-white/40' : 'border-white/5 bg-black/20 opacity-45'
-           }">
-           <div class="text-xs font-medium text-white">${f.name}</div>
-           <div class="text-[10px] text-brand-subtext">${unlocked ? (active ? '使用中' : '點擊套用') : f.desc}</div>
-         </button>`;
-     }).join('');
-   
-     document.getElementById('customization-bgs').innerHTML = BG_OPTIONS.map(bg => {
-       const unlocked = lvInfo.level >= bg.reqLv;
-       const active = cust.bg === bg.id;
-       return `
-         <button onclick="selectCustomization('bg', '${bg.id}', ${bg.reqLv})"
-           class="p-2 rounded-xl border text-center transition ${
-             active ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : unlocked ? 'border-brand-border bg-black/30' : 'border-white/5 bg-black/20 opacity-45'
-           }">
-           <div class="text-[11px] font-medium text-white">${bg.name}</div>
-           <div class="text-[9px] text-brand-subtext">${unlocked ? (active ? '套用中' : '可選用') : `Lv.${bg.reqLv}`}</div>
-         </button>`;
-     }).join('');
-   }
-   
-   function selectCustomization(type, value, reqLv) {
-     const lv = calculateLevelFromExp(appState.gamification.exp).level;
-     if (lv < reqLv) {
-       showToast(`需達到 Lv.${reqLv} 才能解鎖此裝飾`);
-       return;
-     }
-     appState.gamification.customization[type] = value;
-     saveData();
-     renderProfilePage();
-     showToast('已更新個人頁面裝飾');
-   }
-   
-   function openShowcaseSelector() {
-     const unlockedIds = Object.keys(appState.gamification.unlockedBadges);
-     const pickerEl = document.getElementById('showcase-picker-list');
-     if (unlockedIds.length === 0) {
-       pickerEl.innerHTML = `<div class="col-span-2 text-xs text-brand-subtext text-center py-4">尚未解鎖任何徽章，快去新增商品或撰寫心得吧！</div>`;
-     } else {
-       pickerEl.innerHTML = unlockedIds.map(id => {
-         const b = BADGE_CATALOG.find(item => item.id === id);
-         if (!b) return '';
-         const selected = appState.gamification.featuredBadges.includes(id);
-         return `
-           <button onclick="toggleFeaturedBadge('${id}')"
-             class="p-3 rounded-2xl border text-left flex items-center space-x-2.5 transition ${
-               selected ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : 'border-brand-border bg-black/40'
-             }">
-             <span class="text-lg">${b.icon}</span>
-             <div class="min-w-0">
-               <div class="text-xs font-medium text-white truncate">${b.name}</div>
-               <div class="text-[10px] text-[#cda68e]">${selected ? '✓ 展示中' : '點擊加入'}</div>
-             </div>
-           </button>`;
-       }).join('');
-     }
-     openModal('modal-showcase-picker');
-   }
-   
-   function toggleFeaturedBadge(badgeId) {
-     let list = appState.gamification.featuredBadges || [];
-     if (list.includes(badgeId)) {
-       list = list.filter(id => id !== badgeId);
-     } else {
-       if (list.length >= 3) {
-         showToast('最多只能同時展示 3 枚精選徽章');
-         return;
-       }
-       list.push(badgeId);
-     }
-     appState.gamification.featuredBadges = list;
-     saveData();
-     renderProfilePage();
-     openShowcaseSelector();
-   }
-   
-   // ==========================================================================
-   // SKIN CHECK
-   // ==========================================================================
-   let currentSkinImage = '';
-   
-   function getSavedSkinCheck() {
-     try { return JSON.parse(localStorage.getItem('MY_BEAUTY_SKIN_CHECK') || 'null'); }
-     catch (e) { return null; }
-   }
-   
-   function saveSkinCheck(result) {
+  function selectCustomization(type, value, reqLv) {
+    const lv = calculateLevelFromExp(appState.gamification.exp).level;
+    if (lv < reqLv) {
+      showToast(`需達到 Lv.${reqLv} 才能解鎖此裝飾`);
+      return;
+    }
+    appState.gamification.customization[type] = value;
+    saveData();
+    renderProfilePage();
+    showToast('已更新個人頁面裝飾');
+  }
+  
+  function openShowcaseSelector() {
+    const unlockedIds = Object.keys(appState.gamification.unlockedBadges);
+    const pickerEl = document.getElementById('showcase-picker-list');
+    if (unlockedIds.length === 0) {
+      pickerEl.innerHTML = `<div class="col-span-2 text-xs text-brand-subtext text-center py-4">尚未解鎖任何徽章，快去新增商品或撰寫心得吧！</div>`;
+    } else {
+      pickerEl.innerHTML = unlockedIds.map(id => {
+        const b = BADGE_CATALOG.find(item => item.id === id);
+        if (!b) return '';
+        const selected = appState.gamification.featuredBadges.includes(id);
+        return `
+          <button onclick="toggleFeaturedBadge('${id}')"
+            class="p-3 rounded-2xl border text-left flex items-center space-x-2.5 transition ${
+              selected ? 'border-[#e6c8b7] bg-[#e6c8b7]/15' : 'border-brand-border bg-black/40'
+            }">
+            <span class="text-lg">${b.icon}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-white truncate">${b.name}</div>
+              <div class="text-[10px] text-[#cda68e]">${selected ? '✓ 展示中' : '點擊加入'}</div>
+            </div>
+          </button>`;
+      }).join('');
+    }
+    openModal('modal-showcase-picker');
+  }
+  
+  function toggleFeaturedBadge(badgeId) {
+    let list = appState.gamification.featuredBadges || [];
+    if (list.includes(badgeId)) {
+      list = list.filter(id => id !== badgeId);
+    } else {
+      if (list.length >= 3) {
+        showToast('最多只能同時展示 3 枚精選徽章');
+        return;
+      }
+      list.push(badgeId);
+    }
+    appState.gamification.featuredBadges = list;
+    saveData();
+    renderProfilePage();
+    openShowcaseSelector();
+  }
+  
+  // ==========================================================================
+  // SKIN CHECK
+  // ==========================================================================
+  let currentSkinImage = '';
+  
+  function getSavedSkinCheck() {
+    try { return JSON.parse(localStorage.getItem('MY_BEAUTY_SKIN_CHECK') || 'null'); }
+    catch (e) { return null; }
+  }
+  
+  function saveSkinCheck(result) {
      try {
-       localStorage.setItem('MY_BEAUTY_SKIN_CHECK', JSON.stringify({ ...result, checkedAt: new Date().toISOString() }));
-     } catch (e) {}
-   }
-   
-   function openSkinCheck() {
-     const modal = document.getElementById('modal-skin-check');
-     if (!modal) return;
-     const saved = getSavedSkinCheck();
-     const resultEl = document.getElementById('skin-result');
-     if (saved) {
-       resultEl.classList.remove('hidden');
-       resultEl.innerHTML = renderSkinResult(saved);
-     }
-     modal.classList.remove('hidden');
-   }
-   
-   function analyzeSkinPhoto() {
-     if (!currentSkinImage) return;
-     const btn = document.getElementById('btn-skin-analyze');
-     const resultEl = document.getElementById('skin-result');
-     btn.disabled = true;
-     btn.textContent = 'AI 分析中…';
-   
-     const img = new Image();
-     img.onload = () => {
-       const canvas = document.createElement('canvas');
-       const size = 160;
-       canvas.width = size; canvas.height = size;
-       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-       ctx.drawImage(img, 0, 0, size, size);
-       const data = ctx.getImageData(0, 0, size, size).data;
-       let lum = 0, sat = 0, red = 0, n = 0;
-       for (let i = 0; i < data.length; i += 16) {
-         const r = data[i], g = data[i+1], b = data[i+2];
-         const max = Math.max(r,g,b), min = Math.min(r,g,b);
-         lum += (r+g+b)/3;
-         sat += max ? (max-min)/max : 0;
-         red += r / Math.max(1,(r+g+b)/3);
-         n++;
-       }
-       lum /= n; sat /= n; red /= n;
-   
-       let label = '正常', icon = '✨', advice = '整體外觀狀態穩定，可以依照平常妝容搭配。';
-       if (lum < 92) { label = '偏乾'; icon = '💧'; advice = '今日可優先考慮較滋潤、妝感較柔和的底妝。'; }
-       else if (sat > 0.30 && lum > 125) { label = '偏油'; icon = '🌿'; advice = '今日可優先考慮較清爽控油的底妝。'; }
-       else if (red > 1.12) { label = '泛紅敏感'; icon = '🌸'; advice = '今日可優先選擇妝感較自然薄透的底妝。'; }
-   
-       const result = { label, icon, advice };
-       saveSkinCheck(result);
-       appState.gamification.stats.skinChecks += 1;
-       const todayStr = new Date().toISOString().slice(0, 10);
-       grantEXP(5, '完成今日膚況紀錄', `skin_${todayStr}`);
-   
-       const skinSelectEl = document.getElementById('community-skin-tag-select');
-       if (skinSelectEl) skinSelectEl.value = getUserDetectedSkinTag();
-   
-       resultEl.classList.remove('hidden');
-       resultEl.innerHTML = renderSkinResult(result);
-       btn.disabled = false;
-       btn.textContent = '重新分析';
-   
-       renderDashboard();
-       renderCommunitySection();
-       saveData();
-     };
-     img.src = currentSkinImage;
-   }
-   
-   function renderSkinResult(result) {
-     return `
-       <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-4">
-         <div class="text-[10px] text-brand-subtext">今日膚況（已同步至 Skin Twin 標籤）</div>
-         <div class="text-xl text-white mt-1">${result.icon} ${result.label}</div>
-         <p class="text-xs text-brand-subtext leading-relaxed mt-2">${result.advice}</p>
-       </div>`;
-   }
-   
-   /* ==========================================================================
-      PRODUCT DETAIL & ACTIONS (過期商品禁止開封與今日打卡)
-      ========================================================================== */
-   function openProductDetail(id) {
-     const p = appState.products.find(item => item.id === id);
-     if (!p) return;
-   
-     appState.selectedProductId = id;
-     const expInfo = getEffectiveExpiryInfo(p);
-     const cpuInfo = getCostPerUseInfo(p);
-     const isExpired = isProductExpired(p);
-     const isFinished = p.status === 'finished';
-   
-     document.getElementById('detail-brand').textContent = p.brand;
-     document.getElementById('detail-name').textContent = p.name;
-   
-     document.getElementById('detail-use-count-badge').textContent = `已使用 ${cpuInfo.useCount} 次`;
-     document.getElementById('detail-price-text').textContent = cpuInfo.hasPrice ? `NT$ ${cpuInfo.price.toLocaleString()}` : '未設定價格';
-     document.getElementById('detail-cpu-text').textContent = cpuInfo.hasPrice
-       ? (cpuInfo.useCount > 0 ? `NT$ ${cpuInfo.costPerUse} / 次` : `NT$ ${cpuInfo.price.toLocaleString()} (尚未使用)`)
-       : '請在「修改商品」填入價格';
-     document.getElementById('detail-cpu-hint').textContent = isExpired
-       ? '⚠ 商品已過期，不可執行開封，今日打卡亦不適用。'
-       : (cpuInfo.hasPrice
-         ? (cpuInfo.useCount > 0
-             ? `再多使用 1 次，單次花費將降至 NT$ ${(Math.round((cpuInfo.price / (cpuInfo.useCount + 1)) * 10) / 10)} / 次！`
-             : '立即點擊下方打卡使用紀錄，開始計算你的高 CP 值回本進度！')
-         : '填入購入價格後，系統會自動依打卡次數計算每次使用花費。');
-   
-     document.getElementById('detail-pao-badge').textContent = expInfo.paoMonths > 0 ? `PAO ${expInfo.paoMonths}M` : '未設 PAO';
-     document.getElementById('detail-unopened-expiry').textContent = expInfo.unopenedExpiry || '未設定';
-     document.getElementById('detail-effective-expiry').textContent = expInfo.isPaoActive
-       ? `開封 ${expInfo.openedDate} → ${expInfo.effectiveDate}`
-       : `尚未開封 (${expInfo.effectiveDate})`;
-   
-     const customDateInput = document.getElementById('detail-custom-opened-date');
-     if (customDateInput) {
-       customDateInput.value = expInfo.openedDate || '';
-       customDateInput.disabled = isExpired;
-       customDateInput.classList.toggle('opacity-50', isExpired);
-       customDateInput.classList.toggle('cursor-not-allowed', isExpired);
-     }
-   
-     const openTodayBtn = document.getElementById('btn-mark-opened-today');
-     if (openTodayBtn) {
-       if (isExpired) {
-         openTodayBtn.disabled = true;
-         openTodayBtn.textContent = '⚠ 商品已過期，無法執行開封操作';
-         openTodayBtn.className = 'w-full py-2.5 rounded-xl bg-brand-card border border-brand-danger/40 text-brand-danger/80 text-xs font-medium cursor-not-allowed opacity-75';
-       } else {
-         openTodayBtn.disabled = false;
-         openTodayBtn.textContent = expInfo.isPaoActive
-           ? '↻ 更新為今日重新開封'
-           : '✦ 點選今日開封 (啟動 PAO 倒數)';
-         openTodayBtn.className = 'w-full py-2.5 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] text-xs font-semibold hover:brightness-105 transition';
-       }
-     }
-   
-     document.getElementById('detail-status').textContent = isExpired ? '已過期・已封存' : (p.status === 'using' ? '使用中' : '已完用・已封存');
-     document.getElementById('detail-collections').textContent = (p.collections && p.collections.length) ? p.collections.join(', ') : '無';
-     document.getElementById('detail-notes').textContent = p.notes || '無備註';
-   
-     const imgEl = document.getElementById('detail-img');
-     const imgContainer = document.getElementById('detail-img-container');
-     if (p.photo) {
-       imgEl.src = p.photo;
-       imgContainer.classList.remove('hidden');
-     } else {
-       imgContainer.classList.add('hidden');
-     }
-   
-     const logUsageBtn = document.getElementById('btn-log-usage');
-     if (logUsageBtn) {
-       if (isExpired) {
-         logUsageBtn.disabled = true;
-         logUsageBtn.textContent = '⚠ 商品已過期，每日打卡不適用';
-         logUsageBtn.className = 'w-full py-3 rounded-xl bg-brand-card border border-brand-danger/40 text-brand-danger/80 text-xs font-medium cursor-not-allowed opacity-75';
-       } else if (isFinished) {
-         logUsageBtn.disabled = true;
-         logUsageBtn.textContent = '♡ 商品已完用封存，無法打卡使用';
-         logUsageBtn.className = 'w-full py-3 rounded-xl bg-brand-card border border-brand-border text-brand-subtext text-xs font-medium cursor-not-allowed opacity-75';
-       } else {
-         logUsageBtn.disabled = false;
-         logUsageBtn.textContent = '✦ 打卡今日使用紀錄 (+5 EXP · 降低單次成本)';
-         logUsageBtn.className = 'w-full py-3 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] text-xs font-semibold hover:brightness-105 transition';
-       }
-     }
-   
-     const finishBtn = document.getElementById('btn-toggle-finish');
-     finishBtn.textContent = isExpired ? '商品已過期' : (p.status === 'using' ? '標示為完用' : '恢復為使用中');
-     finishBtn.disabled = isExpired;
-     openModal('modal-detail');
-   }
-   
-   let editedProductPhoto = null;
-   
-   function openEditProductModal() {
-     const p = appState.products.find(item => item.id === appState.selectedProductId);
-     if (!p) return;
-     document.getElementById('edit-brand').value = p.brand || '';
-     document.getElementById('edit-name').value = p.name || '';
-     document.getElementById('edit-expiry').value = p.expiry || '';
-     document.getElementById('edit-pao').value = String(p.paoMonths || 0);
-     document.getElementById('edit-price').value = p.price || '';
-     document.getElementById('edit-use-count').value = p.useCount || 0;
-     document.getElementById('edit-category').value = p.category || '粉底液';
-     document.getElementById('edit-tone').value = p.tone || '暖色調';
-     document.getElementById('edit-zone').value = p.zone || 'A區';
-     document.getElementById('edit-notes').value = p.notes || '';
-     const preview = document.getElementById('edit-photo-preview');
-     if (p.photo) { preview.src = p.photo; preview.classList.remove('hidden'); }
-     else { preview.removeAttribute('src'); preview.classList.add('hidden'); }
-     document.getElementById('edit-photo').value = '';
-     editedProductPhoto = null;
-     closeModal('modal-detail');
-     openModal('modal-edit-product');
-   }
-   
-   /* ==========================================================================
-      EVENT LISTENERS & BINDINGS
-      ========================================================================== */
-   document.addEventListener('DOMContentLoaded', async () => {
-     await loadData();
-     evaluateAllBadges();
-     ensureWeeklySnapshot();
-     renderAll();
-     setTimeout(() => startOnboarding(false), 600);
-   
-     const addCatSelect = document.getElementById('input-category');
-     const addToneSelect = document.getElementById('input-tone');
-     if (addCatSelect) addCatSelect.addEventListener('change', evaluateDupeAndOverlapAlert);
-     if (addToneSelect) addToneSelect.addEventListener('change', evaluateDupeAndOverlapAlert);
-   
-     const btnLogUsage = document.getElementById('btn-log-usage');
-     if (btnLogUsage) {
-       btnLogUsage.addEventListener('click', () => {
-         if (!appState.selectedProductId) return;
-         const p = appState.products.find(item => item.id === appState.selectedProductId);
-         if (!p) return;
-   
-         if (isProductExpired(p)) {
-           showToast('⚠ 商品已過期，每日打卡不適用');
-           return;
-         }
-         if (p.status === 'finished') {
-           showToast('商品已完用封存，無法打卡使用');
-           return;
-         }
-   
-         const todayStr = new Date().toISOString().slice(0, 10);
-         const granted = grantEXP(5, `每日打卡：${p.name}`, `use_${p.id}_${todayStr}`);
-         if (granted) {
-           p.useCount = (Number(p.useCount) || 0) + 1;
-           appState.gamification.stats.usageLogs = getValidDailyUsageCount();
-           evaluateAllBadges();
-           saveData();
-           renderAll();
-           openProductDetail(p.id);
-           const cpuInfo = getCostPerUseInfo(p);
-           if (cpuInfo.hasPrice) {
-             showToast(`已打卡第 ${p.useCount} 次使用！目前單次成本降至 ${cpuInfo.displayText}`);
-           }
-         } else {
-           showToast('今日已打過此商品的使用紀錄囉（防重複刷取機制）');
-         }
-       });
-     }
-   
-     const btnLogin = document.getElementById('btn-submit-login');
-     if (btnLogin) {
-       btnLogin.addEventListener('click', async () => {
-         const email = document.getElementById('login-email').value.trim();
-         const password = document.getElementById('login-password').value;
-         if (!email || !password) return showToast('請輸入 Email 與密碼');
-         if (await loginUser(email, password)) {
-           document.getElementById('login-email').value = '';
-           document.getElementById('login-password').value = '';
-           closeModal('modal-login');
-         }
-       });
-     }
-   
-     const btnRegister = document.getElementById('btn-submit-register');
-     if (btnRegister) {
-       btnRegister.addEventListener('click', () => {
-         const name = document.getElementById('reg-name').value.trim();
-         const email = document.getElementById('reg-email').value.trim();
-         const password = document.getElementById('reg-password').value;
-         if (!name || !email || !password) return showToast('請填寫完整註冊資訊');
-         if (registerUser(email, password, name)) {
-           document.getElementById('reg-name').value = '';
-           document.getElementById('reg-email').value = '';
-           document.getElementById('reg-password').value = '';
-           closeModal('modal-register');
-           openModal('modal-login');
-         }
-       });
-     }
-   
-     document.getElementById('btn-edit-product').addEventListener('click', openEditProductModal);
-   
-     document.getElementById('edit-photo').addEventListener('change', (e) => {
-       const file = e.target.files && e.target.files[0];
-       if (!file || !file.type.startsWith('image/')) return;
-       const reader = new FileReader();
-       reader.onload = (evt) => {
-         editedProductPhoto = evt.target.result;
-         const preview = document.getElementById('edit-photo-preview');
-         preview.src = editedProductPhoto;
-         preview.classList.remove('hidden');
-       };
-       reader.readAsDataURL(file);
-     });
-   
-     document.getElementById('form-edit-product').addEventListener('submit', (e) => {
-       e.preventDefault();
-       const p = appState.products.find(item => item.id === appState.selectedProductId);
-       if (!p) return;
-       const expiryVal = document.getElementById('edit-expiry').value.trim();
-       if (!isValidDateString(expiryVal)) {
-         return showToast('請輸入正確的日期格式（例如 2027-06-15）或點選右側日曆');
-       }
-       p.brand = document.getElementById('edit-brand').value.trim();
-       p.name = document.getElementById('edit-name').value.trim();
-       p.expiry = expiryVal;
-       p.paoMonths = parseInt(document.getElementById('edit-pao').value, 10) || 0;
-       p.price = Math.max(0, Number(document.getElementById('edit-price').value) || 0);
-       p.useCount = Math.max(0, parseInt(document.getElementById('edit-use-count').value, 10) || 0);
-       p.category = document.getElementById('edit-category').value;
-       p.tone = document.getElementById('edit-tone').value;
-       p.zone = document.getElementById('edit-zone').value;
-       p.notes = document.getElementById('edit-notes').value.trim();
-       if (editedProductPhoto) p.photo = editedProductPhoto;
-       appState.gamification.stats.usageLogs = getValidDailyUsageCount();
-       saveData();
-       renderAll();
-       closeModal('modal-edit-product');
-       openProductDetail(p.id);
-       showToast('商品資料已更新');
-     });
-   
-     document.getElementById('quick-add-btn').addEventListener('click', () => switchTab('add'));
-     document.getElementById('product-search').addEventListener('input', () => renderProductsList());
-   
-     const photoInput = document.getElementById('input-photo');
-     const photoPreview = document.getElementById('photo-preview');
-     const photoPlaceholder = document.getElementById('photo-placeholder');
-     let currentBase64Image = '';
-   
-     photoInput.addEventListener('change', (e) => {
-       const file = e.target.files[0];
-       if (!file || !file.type.startsWith('image/')) return;
-       const reader = new FileReader();
-       reader.onload = function(evt) {
-         const img = new Image();
-         img.onload = function() {
-           const canvas = document.createElement('canvas');
-           const MAX_WIDTH = 420;
-           const scaleSize = Math.min(1, MAX_WIDTH / img.width);
-           canvas.width = Math.round(img.width * scaleSize);
-           canvas.height = Math.round(img.height * scaleSize);
-           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-           currentBase64Image = canvas.toDataURL('image/jpeg', 0.55);
-           photoPreview.src = currentBase64Image;
-           photoPreview.classList.remove('hidden');
-           photoPlaceholder.classList.add('hidden');
-         };
-         img.src = evt.target.result;
-       };
-       reader.readAsDataURL(file);
-     });
-   
-     document.getElementById('add-product-form').addEventListener('submit', (e) => {
-       e.preventDefault();
-       const brand = document.getElementById('input-brand').value.trim();
-       const name = document.getElementById('input-name').value.trim();
-       const expiry = document.getElementById('input-expiry').value.trim();
-       const paoMonths = parseInt(document.getElementById('input-pao').value, 10) || 0;
-       const price = Math.max(0, Number(document.getElementById('input-price').value) || 0);
-       const openedNow = document.getElementById('input-opened-now').checked;
-       const category = document.getElementById('input-category').value;
-       const tone = document.getElementById('input-tone').value;
-       const zone = document.getElementById('input-zone').value;
-       const notes = document.getElementById('input-notes').value.trim();
-   
-       if (!brand || !name || !expiry) return showToast('請填寫所有必填欄位');
-       if (!isValidDateString(expiry)) return showToast('請輸入正確的日期格式（例如 2027-06-15）或點選右側日曆');
-   
-       const alreadyExpired = getDaysToExpiry(expiry) < 0;
-       const effectiveOpenedDate = (!alreadyExpired && openedNow) ? new Date().toISOString().slice(0, 10) : '';
-   
-       const newProduct = {
-         id: 'p_' + Date.now(),
-         brand,
-         name,
-         expiry,
-         paoMonths,
-         openedDate: effectiveOpenedDate,
-         price,
-         useCount: 0,
-         category,
-         tone,
-         zone,
-         status: 'using',
-         collections: ['全部'],
-         notes,
-         rating: 0,
-         review: '',
-         photo: currentBase64Image,
-         createdAt: new Date().toISOString()
-       };
-   
-       appState.products.unshift(newProduct);
-       e.target.reset();
-       currentBase64Image = '';
-       photoPreview.classList.add('hidden');
-       photoPlaceholder.classList.remove('hidden');
-   
-       if (alreadyExpired && openedNow) {
-         showToast('⚠ 商品效期已過期，已自動略過「今日已開封」設定');
-       }
-   
-       grantEXP(10, `新增化妝品：${name}`, `add_${newProduct.id}`);
-       switchTab('products');
-     });
-   
-     document.getElementById('btn-toggle-finish').addEventListener('click', () => {
-       if (!appState.selectedProductId) return;
-       const p = appState.products.find(item => item.id === appState.selectedProductId);
-       if (p) {
-         if (isProductExpired(p)) return showToast('商品已過期，無法恢復為使用中');
-         p.status = p.status === 'using' ? 'finished' : 'using';
-         evaluateAllBadges();
-         saveData();
-         renderAll();
-         closeModal('modal-detail');
-         const cpuInfo = getCostPerUseInfo(p);
-         if (p.status === 'finished' && cpuInfo.hasPrice && cpuInfo.useCount > 0) {
-           showToast(`♻ 空瓶達成！此商品最終單次使用成本為 ${cpuInfo.displayText}`);
-         } else {
-           showToast(`已標示為 ${p.status === 'using' ? '使用中' : '已完用'}`);
-         }
-       }
-     });
-   
-     document.getElementById('btn-delete-product').addEventListener('click', () => {
-       if (!appState.selectedProductId) return;
-       appState.products = appState.products.filter(item => item.id !== appState.selectedProductId);
-       saveData();
-       renderAll();
-       closeModal('modal-detail');
-       showToast('商品已刪除');
-     });
-   
-     document.getElementById('btn-open-review').addEventListener('click', () => {
-       closeModal('modal-detail');
-       openReviewModal(appState.selectedProductId);
-     });
-   
-     document.querySelectorAll('.star-btn').forEach(btn => {
-       btn.addEventListener('click', () => {
-         const ratingVal = parseInt(btn.getAttribute('data-star'));
-         appState.tempRating = ratingVal;
-         updateStarUI(ratingVal);
-       });
-     });
-   
-     document.getElementById('btn-save-review').addEventListener('click', () => {
-       if (!appState.selectedProductId) return;
-       const p = appState.products.find(item => item.id === appState.selectedProductId);
-       if (p) {
-         const reviewText = document.getElementById('input-review-text').value.trim();
-         p.rating = appState.tempRating;
-         p.review = reviewText;
-         closeModal('modal-review');
-         if (reviewText) {
-           const granted = grantEXP(20, `完成產品心得：${p.name}`, `review_${p.id}`);
-           if (!granted) {
-             saveData();
-             renderAll();
-             showToast('已更新心得與評分');
-           }
-         } else {
-           saveData();
-           renderAll();
-           showToast('已更新評分');
-         }
-       }
-     });
-   
-     document.getElementById('manage-collections-btn').addEventListener('click', () => {
-       renderCollectionsManager();
-       openModal('modal-collections');
-     });
-   
-     document.getElementById('btn-add-collection').addEventListener('click', () => {
-       const input = document.getElementById('input-new-collection');
-       const val = input.value.trim();
-       if (val && !appState.collections.includes(val)) {
-         appState.collections.push(val);
-         input.value = '';
-         evaluateAllBadges();
-         saveData();
-         renderCollectionsManager();
-         renderRecordsAndCollections();
-         renderAll();
-         showToast('已新增分類');
-       }
-     });
-   
-     const skinInput = document.getElementById('skin-photo-input');
-     const skinPreview = document.getElementById('skin-photo-preview');
-     const skinPlaceholder = document.getElementById('skin-photo-placeholder');
-     const skinBtn = document.getElementById('btn-skin-analyze');
-     if (skinInput) {
-       skinInput.addEventListener('change', (e) => {
-         const file = e.target.files && e.target.files[0];
-         if (!file || !file.type.startsWith('image/')) return;
-         const reader = new FileReader();
-         reader.onload = (ev) => {
-           currentSkinImage = ev.target.result;
-           skinPreview.src = currentSkinImage;
-           skinPreview.classList.remove('hidden');
-           skinPlaceholder.classList.add('hidden');
-           skinBtn.disabled = false;
-         };
-         reader.readAsDataURL(file);
-       });
-     }
-     if (skinBtn) skinBtn.addEventListener('click', analyzeSkinPhoto);
-   });
-   
-   function updateStarUI(ratingVal) {
-     document.querySelectorAll('.star-btn').forEach(btn => {
-       const val = parseInt(btn.getAttribute('data-star'));
-       btn.classList.toggle('text-white', val <= ratingVal);
-       btn.classList.toggle('text-brand-border', val > ratingVal);
-     });
-   }
-   
-   function openReviewModal(productId) {
-     appState.selectedProductId = productId;
-     const p = appState.products.find(item => item.id === productId);
-     if (!p) return;
-     const currentRating = p.rating || 5;
-     appState.tempRating = currentRating;
-     updateStarUI(currentRating);
-     document.getElementById('input-review-text').value = p.review || '';
-     openModal('modal-review');
-   }
-   
-   function renderCollectionsManager() {
-     const container = document.getElementById('collections-manage-list');
-     if (!container) return;
-     container.innerHTML = appState.collections.filter(c => c !== '全部').map(col => `
-       <div class="flex items-center justify-between p-3 rounded-xl bg-brand-card border border-brand-border/60">
-         <span class="text-sm text-white font-medium">${col}</span>
-         <button onclick="deleteCollection('${col}')" class="text-xs text-brand-danger hover:underline">刪除</button>
-       </div>
-     `).join('');
-   }
-   
-   function deleteCollection(colName) {
-     appState.collections = appState.collections.filter(c => c !== colName);
-     if (appState.selectedCollection === colName) appState.selectedCollection = '全部';
-     saveData();
-     renderCollectionsManager();
-     renderRecordsAndCollections();
-     showToast('已移除分類');
-   }
-   
-   function exportData() {
-     const dataBlob = new Blob([JSON.stringify({
-       products: appState.products,
-       collections: appState.collections,
-       gamification: appState.gamification,
-       communityReviews: appState.communityReviews
-     }, null, 2)], { type: 'application/json;charset=utf-8' });
-     const dataUrl = URL.createObjectURL(dataBlob);
-     const a = document.createElement('a');
-     a.href = dataUrl;
-     a.download = `NOVERDUE_V2_1_BACKUP_${new Date().toISOString().slice(0,10)}.json`;
-     document.body.appendChild(a);
-     a.click();
-     a.remove();
-     setTimeout(() => URL.revokeObjectURL(dataUrl), 1000);
-     showToast('V2.1 完整備份檔已匯出');
-   }
-   
-   function resetSystemData() {
-     if (confirm('確定要清空所有化妝品、PAO 紀錄、等級與徽章資料嗎？此動作無法復原。')) {
-       localStorage.removeItem(STORAGE_KEY);
-       if (appState.currentUser && appState.currentUser.email) {
-         localStorage.removeItem(`MY_BEAUTY_DATA_${appState.currentUser.email}`);
-       }
-       location.reload();
-     }
-   }
-   
-   /* ==========================================================================
-      LUXURY ONBOARDING SPOTLIGHT TOUR
-      ========================================================================== */
-   const ONBOARDING_KEY = 'MY_BEAUTY_ONBOARDING_DONE_V2_1';
-   
-   const onboardingSteps = [
-     {
-       tab: 'dashboard',
-       targetId: null,
-       eyebrow: 'NOVERDUE V2.1 · SMART BEAUTY',
-       title: '歡迎來到全新美妝成就殿堂',
-       desc: '結合 PAO 開封雙軌倒數、單次使用成本統計與 Skin Twin 同膚質匿名社群，讓美妝管理更聰明。'
-     },
-     {
-       tab: 'dashboard',
-       targetId: 'dash-lv-pill',
-       closestSelector: '.rounded-3xl',
-       eyebrow: '01 · LEVEL & EXP',
-       title: 'Lv.1～Lv.50 專屬美妝頭銜',
-       desc: '每一次新增收藏、打卡使用與撰寫心得，都會累積 EXP 經驗值並解鎖 20 枚精品徽章。'
-     },
-     {
-       tab: 'add',
-       targetId: 'input-pao',
-       closestSelector: '.grid.grid-cols-2',
-       eyebrow: '02 · PAO & COST PER USE',
-       title: 'PAO 開封倒數與單次使用成本',
-       desc: '輸入購入價格與過期日（支援直接打字或點選日曆），每次使用打卡都會自動計算單次花費！'
-     },
-     {
-       tab: 'recommend',
-       targetId: 'btn-skin-twin-match',
-       closestSelector: '.rounded-3xl',
-       eyebrow: '03 · SKIN TWIN COMMUNITY',
-       title: 'Skin Twin 同膚質匿名匹配',
-       desc: '一鍵篩選出與你今日膚況檢測相同的認證會員真實心得，全程匿名絕不公開個資。'
-     },
-     {
-       tab: 'profile',
-       targetId: 'profile-showcase-card',
-       eyebrow: '04 · SHOWCASE & DECORATIONS',
-       title: '打造你的高訂個人展示櫃',
-       desc: '自選最多 3 枚精選徽章展示，並隨等級解鎖星耀銀、香檳玫瑰金與黑金尊爵邊框！'
-     }
-   ];
-   
-   let currentOnboardingIdx = 0;
-   
-   function startOnboarding(force = false) {
-     if (!force && localStorage.getItem(ONBOARDING_KEY)) return;
-     currentOnboardingIdx = 0;
-     const overlay = document.getElementById('onboarding-overlay');
-     if (!overlay) return;
-     overlay.classList.remove('hidden');
-     requestAnimationFrame(() => {
-       overlay.classList.remove('opacity-0');
-       overlay.classList.add('opacity-100');
-     });
-     renderOnboardingStep();
-   }
-   
-   function endOnboarding() {
-     localStorage.setItem(ONBOARDING_KEY, 'true');
-     const overlay = document.getElementById('onboarding-overlay');
-     if (!overlay) return;
-     overlay.classList.remove('opacity-100');
-     overlay.classList.add('opacity-0');
-     setTimeout(() => {
-       overlay.classList.add('hidden');
-       switchTab('dashboard');
-     }, 400);
-   }
-   
-   function nextOnboardingStep() {
-     if (currentOnboardingIdx < onboardingSteps.length - 1) {
-       currentOnboardingIdx++;
-       renderOnboardingStep();
-     } else {
-       endOnboarding();
-       showToast('✦ 導覽完成，開始你的 NOVERDUE V2.1 旅程！');
-     }
-   }
-   
-   function prevOnboardingStep() {
-     if (currentOnboardingIdx > 0) {
-       currentOnboardingIdx--;
-       renderOnboardingStep();
-     }
-   }
-   
-   function renderOnboardingStep() {
-     const step = onboardingSteps[currentOnboardingIdx];
-     if (!step) return;
-     if (appState.activeTab !== step.tab) switchTab(step.tab);
-   
-     document.getElementById('onboarding-eyebrow').textContent = step.eyebrow;
-     document.getElementById('onboarding-title').textContent = step.title;
-     document.getElementById('onboarding-desc').textContent = step.desc;
-   
-     document.getElementById('onboarding-dots').innerHTML = onboardingSteps.map((_, idx) => `
-       <span class="h-1.5 rounded-full transition-all duration-300 ${
-         idx === currentOnboardingIdx ? 'w-5 bg-[#e6c8b7]' : 'w-1.5 bg-white/20'
-       }"></span>
-     `).join('');
-   
-     document.getElementById('onboarding-prev').classList.toggle('hidden', currentOnboardingIdx === 0);
-     document.getElementById('onboarding-next').textContent = currentOnboardingIdx === 0
-       ? '開始導覽'
-       : currentOnboardingIdx === onboardingSteps.length - 1 ? '完成體驗' : '下一步';
-   
-     setTimeout(() => positionSpotlightAndCard(step), 80);
-   }
-   
-   function positionSpotlightAndCard(step) {
-     const spotlight = document.getElementById('onboarding-spotlight');
-     const card = document.getElementById('onboarding-card');
-     if (!spotlight || !card) return;
-   
-     let targetEl = step.targetId ? document.getElementById(step.targetId) : null;
-     if (targetEl && step.closestSelector) targetEl = targetEl.closest(step.closestSelector) || targetEl;
-   
-     if (!targetEl) {
-       spotlight.style.opacity = '0';
-       card.style.top = '50%';
-       card.style.bottom = 'auto';
-       card.style.transform = 'translate(-50%, -50%)';
-       return;
-     }
-   
-     targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-     const rect = targetEl.getBoundingClientRect();
-     const pad = 8;
-   
-     spotlight.style.opacity = '1';
-     spotlight.style.top = `${rect.top - pad}px`;
-     spotlight.style.left = `${rect.left - pad}px`;
-     spotlight.style.width = `${rect.width + pad * 2}px`;
-     spotlight.style.height = `${rect.height + pad * 2}px`;
-   
-     const viewportHeight = window.innerHeight;
-     const spaceBelow = viewportHeight - rect.bottom;
-     card.style.transform = 'translateX(-50%)';
-     if (spaceBelow > 240) {
-       card.style.top = `${rect.bottom + 18}px`;
-       card.style.bottom = 'auto';
-     } else {
-       card.style.top = 'auto';
-       card.style.bottom = `${viewportHeight - rect.top + 18}px`;
-     }
-   }
-   
-   window.addEventListener('resize', () => {
-     const overlay = document.getElementById('onboarding-overlay');
-     if (overlay && !overlay.classList.contains('hidden')) {
-       positionSpotlightAndCard(onboardingSteps[currentOnboardingIdx]);
-     }
-   });
+      localStorage.setItem('MY_BEAUTY_SKIN_CHECK', JSON.stringify({ ...result, checkedAt: new Date().toISOString() }));
+    } catch (e) {}
+  }
+  
+  function openSkinCheck() {
+    const modal = document.getElementById('modal-skin-check');
+    if (!modal) return;
+    const saved = getSavedSkinCheck();
+    const resultEl = document.getElementById('skin-result');
+    if (saved) {
+      resultEl.classList.remove('hidden');
+      resultEl.innerHTML = renderSkinResult(saved);
+    }
+   modal.classList.remove('hidden');
+  }
+   
+  function analyzeSkinPhoto() {
+    if (!currentSkinImage) return;
+    const btn = document.getElementById('btn-skin-analyze');
+    const resultEl = document.getElementById('skin-result');
+    btn.disabled = true;
+    btn.textContent = 'AI 分析中…';
+  
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const size = 160;
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
+      let lum = 0, sat = 0, red = 0, n = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        const r = data[i], g = data[i+1], b = data[i+2];
+        const max = Math.max(r,g,b), min = Math.min(r,g,b);
+        lum += (r+g+b)/3;
+        sat += max ? (max-min)/max : 0;
+        red += r / Math.max(1,(r+g+b)/3);
+        n++;
+      }
+      lum /= n; sat /= n; red /= n;
+  
+      let label = '正常', icon = '✨', advice = '整體外觀狀態穩定，可以依照平常妝容搭配。';
+      if (lum < 92) { label = '偏乾'; icon = '💧'; advice = '今日可優先考慮較滋潤、妝感較柔和的底妝。'; }
+      else if (sat > 0.30 && lum > 125) { label = '偏油'; icon = '🌿'; advice = '今日可優先考慮較清爽控油的底妝。'; }
+      else if (red > 1.12) { label = '泛紅敏感'; icon = '🌸'; advice = '今日可優先選擇妝感較自然薄透的底妝。'; }
+  
+      const result = { label, icon, advice };
+      saveSkinCheck(result);
+      appState.gamification.stats.skinChecks += 1;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      grantEXP(5, '完成今日膚況紀錄', `skin_${todayStr}`);
+  
+      const skinSelectEl = document.getElementById('community-skin-tag-select');
+      if (skinSelectEl) skinSelectEl.value = getUserDetectedSkinTag();
+   
+      resultEl.classList.remove('hidden');
+      resultEl.innerHTML = renderSkinResult(result);
+      btn.disabled = false;
+      btn.textContent = '重新分析';
+  
+      renderDashboard();
+      renderCommunitySection();
+      saveData();
+    };
+    img.src = currentSkinImage;
+  }
+  
+  function renderSkinResult(result) {
+    return `
+      <div class="bg-brand-card border border-brand-border/60 rounded-2xl p-4">
+        <div class="text-[10px] text-brand-subtext">今日膚況（已同步至 Skin Twin 標籤）</div>
+        <div class="text-xl text-white mt-1">${result.icon} ${result.label}</div>
+        <p class="text-xs text-brand-subtext leading-relaxed mt-2">${result.advice}</p>
+      </div>`;
+  }
+  
+  /* ==========================================================================
+     PRODUCT DETAIL & ACTIONS (過期商品禁止開封與今日打卡)
+     ========================================================================== */
+  function openProductDetail(id) {
+    const p = appState.products.find(item => item.id === id);
+    if (!p) return;
+  
+    appState.selectedProductId = id;
+    const expInfo = getEffectiveExpiryInfo(p);
+    const cpuInfo = getCostPerUseInfo(p);
+    const isExpired = isProductExpired(p);
+    const isFinished = p.status === 'finished';
+  
+    document.getElementById('detail-brand').textContent = p.brand;
+    document.getElementById('detail-name').textContent = p.name;
+  
+    document.getElementById('detail-use-count-badge').textContent = `已使用 ${cpuInfo.useCount} 次`;
+    document.getElementById('detail-price-text').textContent = cpuInfo.hasPrice ? `NT$ ${cpuInfo.price.toLocaleString()}` : '未設定價格';
+    document.getElementById('detail-cpu-text').textContent = cpuInfo.hasPrice
+      ? (cpuInfo.useCount > 0 ? `NT$ ${cpuInfo.costPerUse} / 次` : `NT$ ${cpuInfo.price.toLocaleString()} (尚未使用)`)
+      : '請在「修改商品」填入價格';
+    document.getElementById('detail-cpu-hint').textContent = isExpired
+      ? '⚠ 商品已過期，不可執行開封，今日打卡亦不適用。'
+      : (cpuInfo.hasPrice
+        ? (cpuInfo.useCount > 0
+            ? `再多使用 1 次，單次花費將降至 NT$ ${(Math.round((cpuInfo.price / (cpuInfo.useCount + 1)) * 10) / 10)} / 次！`
+            : '立即點擊下方打卡使用紀錄，開始計算你的高 CP 值回本進度！')
+        : '填入購入價格後，系統會自動依打卡次數計算每次使用花費。');
+   
+    document.getElementById('detail-pao-badge').textContent = expInfo.paoMonths > 0 ? `PAO ${expInfo.paoMonths}M` : '未設 PAO';
+    document.getElementById('detail-unopened-expiry').textContent = expInfo.unopenedExpiry || '未設定';
+    document.getElementById('detail-effective-expiry').textContent = expInfo.isPaoActive
+      ? `開封 ${expInfo.openedDate} → ${expInfo.effectiveDate}`
+      : `尚未開封 (${expInfo.effectiveDate})`;
+  
+    const customDateInput = document.getElementById('detail-custom-opened-date');
+    if (customDateInput) {
+      customDateInput.value = expInfo.openedDate || '';
+      customDateInput.disabled = isExpired;
+      customDateInput.classList.toggle('opacity-50', isExpired);
+      customDateInput.classList.toggle('cursor-not-allowed', isExpired);
+    }
+  
+    const openTodayBtn = document.getElementById('btn-mark-opened-today');
+    if (openTodayBtn) {
+      if (isExpired) {
+        openTodayBtn.disabled = true;
+        openTodayBtn.textContent = '⚠ 商品已過期，無法執行開封操作';
+        openTodayBtn.className = 'w-full py-2.5 rounded-xl bg-brand-card border border-brand-danger/40 text-brand-danger/80 text-xs font-medium cursor-not-allowed opacity-75';
+      } else {
+        openTodayBtn.disabled = false;
+        openTodayBtn.textContent = expInfo.isPaoActive
+          ? '↻ 更新為今日重新開封'
+          : '✦ 點選今日開封 (啟動 PAO 倒數)';
+        openTodayBtn.className = 'w-full py-2.5 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] text-xs font-semibold hover:brightness-105 transition';
+      }
+    }
+  
+    document.getElementById('detail-status').textContent = isExpired ? '已過期・已封存' : (p.status === 'using' ? '使用中' : '已完用・已封存');
+    document.getElementById('detail-collections').textContent = (p.collections && p.collections.length) ? p.collections.join(', ') : '無';
+    document.getElementById('detail-notes').textContent = p.notes || '無備註';
+  
+    const imgEl = document.getElementById('detail-img');
+    const imgContainer = document.getElementById('detail-img-container');
+    if (p.photo) {
+      imgEl.src = p.photo;
+      imgContainer.classList.remove('hidden');
+    } else {
+      imgContainer.classList.add('hidden');
+    }
+  
+    const logUsageBtn = document.getElementById('btn-log-usage');
+    if (logUsageBtn) {
+      if (isExpired) {
+        logUsageBtn.disabled = true;
+        logUsageBtn.textContent = '⚠ 商品已過期，每日打卡不適用';
+        logUsageBtn.className = 'w-full py-3 rounded-xl bg-brand-card border border-brand-danger/40 text-brand-danger/80 text-xs font-medium cursor-not-allowed opacity-75';
+      } else if (isFinished) {
+        logUsageBtn.disabled = true;
+        logUsageBtn.textContent = '♡ 商品已完用封存，無法打卡使用';
+        logUsageBtn.className = 'w-full py-3 rounded-xl bg-brand-card border border-brand-border text-brand-subtext text-xs font-medium cursor-not-allowed opacity-75';
+      } else {
+        logUsageBtn.disabled = false;
+        logUsageBtn.textContent = '✦ 打卡今日使用紀錄 (+5 EXP · 降低單次成本)';
+        logUsageBtn.className = 'w-full py-3 rounded-xl bg-gradient-to-r from-[#e6c8b7] to-[#cda68e] text-[#1a1312] text-xs font-semibold hover:brightness-105 transition';
+      }
+    }
+ 
+    const finishBtn = document.getElementById('btn-toggle-finish');
+    finishBtn.textContent = isExpired ? '商品已過期' : (p.status === 'using' ? '標示為完用' : '恢復為使用中');
+    finishBtn.disabled = isExpired;
+    openModal('modal-detail');
+  }
+  
+  let editedProductPhoto = null;
+  
+  function openEditProductModal() {
+    const p = appState.products.find(item => item.id === appState.selectedProductId);
+    if (!p) return;
+    document.getElementById('edit-brand').value = p.brand || '';
+    document.getElementById('edit-name').value = p.name || '';
+    document.getElementById('edit-expiry').value = p.expiry || '';
+    document.getElementById('edit-pao').value = String(p.paoMonths || 0);
+    document.getElementById('edit-price').value = p.price || '';
+    document.getElementById('edit-use-count').value = p.useCount || 0;
+    document.getElementById('edit-category').value = p.category || '粉底液';
+    document.getElementById('edit-tone').value = p.tone || '暖色調';
+    renderZoneSelectOptions('edit-zone', p.zone || '1區', p.id);
+    document.getElementById('edit-notes').value = p.notes || '';
+    const preview = document.getElementById('edit-photo-preview');
+    if (p.photo) { preview.src = p.photo; preview.classList.remove('hidden'); }
+    else { preview.removeAttribute('src'); preview.classList.add('hidden'); }
+    document.getElementById('edit-photo').value = '';
+    editedProductPhoto = null;
+    closeModal('modal-detail');
+    openModal('modal-edit-product');
+  }
+   
+  /* ==========================================================================
+     EVENT LISTENERS & BINDINGS
+    ========================================================================== */
+  document.addEventListener('DOMContentLoaded', async () => {
+    await loadData();
+    evaluateAllBadges();
+    ensureWeeklySnapshot();
+    renderAll();
+
+    // 啟動 Firebase 智慧收納盒即時監聽（若同學有指定特定路徑，可將 '/' 改為該路徑，例如 '/boxes/box1'）
+    if (typeof window.startHardwareBoxListener === 'function') {
+      window.startHardwareBoxListener('/');
+    }
+
+    setTimeout(() => startOnboarding(false), 600);
+   
+    const addCatSelect = document.getElementById('input-category');
+    const addToneSelect = document.getElementById('input-tone');
+    if (addCatSelect) addCatSelect.addEventListener('change', evaluateDupeAndOverlapAlert);
+    if (addToneSelect) addToneSelect.addEventListener('change', evaluateDupeAndOverlapAlert);
+   
+    const btnLogUsage = document.getElementById('btn-log-usage');
+    if (btnLogUsage) {
+      btnLogUsage.addEventListener('click', () => {
+        if (!appState.selectedProductId) return;
+        const p = appState.products.find(item => item.id === appState.selectedProductId);
+        if (!p) return;
+   
+        if (isProductExpired(p)) {
+          showToast('⚠ 商品已過期，每日打卡不適用');
+          return;
+        }
+        if (p.status === 'finished') {
+          showToast('商品已完用封存，無法打卡使用');
+          return;
+        }
+   
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const granted = grantEXP(5, `每日打卡：${p.name}`, `use_${p.id}_${todayStr}`);
+        if (granted) {
+          p.useCount = (Number(p.useCount) || 0) + 1;
+          appState.gamification.stats.usageLogs = getValidDailyUsageCount();
+          evaluateAllBadges();
+          saveData();
+          renderAll();
+          openProductDetail(p.id);
+          const cpuInfo = getCostPerUseInfo(p);
+          if (cpuInfo.hasPrice) {
+            showToast(`已打卡第 ${p.useCount} 次使用！目前單次成本降至 ${cpuInfo.displayText}`);
+          }
+        } else {
+          showToast('今日已打過此商品的使用紀錄囉（防重複刷取機制）');
+        }
+      });
+    }
+   
+    const btnLogin = document.getElementById('btn-submit-login');
+    if (btnLogin) {
+      btnLogin.addEventListener('click', async () => {
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+        if (!email || !password) return showToast('請輸入 Email 與密碼');
+        if (await loginUser(email, password)) {
+          document.getElementById('login-email').value = '';
+          document.getElementById('login-password').value = '';
+          closeModal('modal-login');
+        }
+      });
+    }
+   
+    const btnRegister = document.getElementById('btn-submit-register');
+    if (btnRegister) {
+      btnRegister.addEventListener('click', () => {
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        if (!name || !email || !password) return showToast('請填寫完整註冊資訊');
+        if (registerUser(email, password, name)) {
+          document.getElementById('reg-name').value = '';
+          document.getElementById('reg-email').value = '';
+          document.getElementById('reg-password').value = '';
+          closeModal('modal-register');
+          openModal('modal-login');
+        }
+      });
+    }
+   
+    document.getElementById('btn-edit-product').addEventListener('click', openEditProductModal);
+   
+    document.getElementById('edit-photo').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        editedProductPhoto = evt.target.result;
+        const preview = document.getElementById('edit-photo-preview');
+        preview.src = editedProductPhoto;
+        preview.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const editForm = document.getElementById('edit-product-form');
+    if (editForm) {
+      editForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!appState.selectedProductId) return;
+        const p = appState.products.find(item => item.id === appState.selectedProductId);
+        if (!p) return;
+
+        const brand = document.getElementById('edit-brand').value.trim();
+        const name = document.getElementById('edit-name').value.trim();
+        const expiry = document.getElementById('edit-expiry').value.trim();
+        const paoMonths = parseInt(document.getElementById('edit-pao').value, 10) || 0;
+        const price = Math.max(0, Number(document.getElementById('edit-price').value) || 0);
+        const useCount = Math.max(0, parseInt(document.getElementById('edit-use-count').value, 10) || 0);
+        const category = document.getElementById('edit-category').value;
+        const tone = document.getElementById('edit-tone').value;
+        const zone = document.getElementById('edit-zone').value;
+        const notes = document.getElementById('edit-notes').value.trim();
+
+        if (!brand || !name || !expiry) return showToast('請填寫所有必填欄位');
+        if (!isValidDateString(expiry)) return showToast('請輸入正確的日期格式（例如 2027-06-15）');
+
+        if (p.status === 'using' && zone) {
+          const occupant = findZoneOccupant(zone, p.id);
+          if (occupant) {
+            return showToast(`⚠ ${zone} 已放置「${occupant.brand} ${occupant.name}」，請選擇其他空位`);
+          }
+        }
+
+        p.brand = brand;
+        p.name = name;
+        p.expiry = expiry;
+        p.paoMonths = paoMonths;
+        p.price = price;
+        p.useCount = useCount;
+        p.category = category;
+        p.tone = tone;
+        if (zone) p.zone = zone;
+        p.notes = notes;
+        if (editedProductPhoto) p.photo = editedProductPhoto;
+
+        appState.gamification.stats.usageLogs = getValidDailyUsageCount();
+        evaluateAllBadges();
+        saveData();
+        renderAll();
+        closeModal('modal-edit-product');
+        showToast('商品資料已更新');
+      });
+    }
+
+    document.getElementById('quick-add-btn').addEventListener('click', () => switchTab('add'));
+    document.getElementById('product-search').addEventListener('input', () => renderProductsList());
+
+    const photoInput = document.getElementById('input-photo');
+    const photoPreview = document.getElementById('photo-preview');
+    const photoPlaceholder = document.getElementById('photo-placeholder');
+    let currentBase64Image = '';
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 420;
+          const scaleSize = Math.min(1, MAX_WIDTH / img.width);
+          canvas.width = Math.round(img.width * scaleSize);
+          canvas.height = Math.round(img.height * scaleSize);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentBase64Image = canvas.toDataURL('image/jpeg', 0.55);
+          photoPreview.src = currentBase64Image;
+          photoPreview.classList.remove('hidden');
+          photoPlaceholder.classList.add('hidden');
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('add-product-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const brand = document.getElementById('input-brand').value.trim();
+      const name = document.getElementById('input-name').value.trim();
+      const expiry = document.getElementById('input-expiry').value.trim();
+      const paoMonths = parseInt(document.getElementById('input-pao').value, 10) || 0;
+      const price = Math.max(0, Number(document.getElementById('input-price').value) || 0);
+      const openedNow = document.getElementById('input-opened-now').checked;
+      const category = document.getElementById('input-category').value;
+      const tone = document.getElementById('input-tone').value;
+      const zone = document.getElementById('input-zone').value;
+      const notes = document.getElementById('input-notes').value.trim();
+
+      if (!brand || !name || !expiry) return showToast('請填寫所有必填欄位');
+      if (!isValidDateString(expiry)) return showToast('請輸入正確的日期格式（例如 2027-06-15）或點選右側日曆');
+
+      if (!zone) {
+        return showToast('⚠ 20 格收納盒已全滿，請先將用完的商品標示為「完用」騰出空間');
+      }
+      const occupant = findZoneOccupant(zone);
+      if (occupant) {
+        return showToast(`⚠ ${zone} 已放置「${occupant.brand} ${occupant.name}」，一格只能收納一個商品！`);
+      }
+
+      const alreadyExpired = getDaysToExpiry(expiry) < 0;
+      const effectiveOpenedDate = (!alreadyExpired && openedNow) ? new Date().toISOString().slice(0, 10) : '';
+
+      const newProduct = {
+        id: 'p_' + Date.now(),
+        brand,
+        name,
+        expiry,
+        paoMonths,
+        openedDate: effectiveOpenedDate,
+        price,
+        useCount: 0,
+        category,
+        tone,
+        zone,
+        status: 'using',
+        collections: ['全部'],
+        notes,
+        rating: 0,
+        review: '',
+        photo: currentBase64Image,
+        createdAt: new Date().toISOString()
+      };
+
+      appState.products.unshift(newProduct);
+      e.target.reset();
+      renderZoneSelectOptions('input-zone', null);
+      currentBase64Image = '';
+      photoPreview.classList.add('hidden');
+      photoPlaceholder.classList.remove('hidden');
+
+      if (alreadyExpired && openedNow) {
+        showToast('⚠ 商品效期已過期，已自動略過「今日已開封」設定');
+      }
+
+      grantEXP(10, `新增化妝品：${name}`, `add_${newProduct.id}`);
+      switchTab('products');
+    });
+  
+    document.getElementById('btn-toggle-finish').addEventListener('click', () => {
+      if (!appState.selectedProductId) return;
+      const p = appState.products.find(item => item.id === appState.selectedProductId);
+      if (p) {
+        if (isProductExpired(p)) return showToast('商品已過期，無法恢復為使用中');
+
+        // 若準備從「已完用」恢復為「使用中」，先檢查原本的格子是否已被其他商品佔用
+        if (p.status === 'finished') {
+          const occupant = findZoneOccupant(p.zone, p.id);
+          if (occupant) {
+            return showToast(`⚠ 原本的 ${p.zone} 已被「${occupant.name}」佔用，請先修改商品分區再恢復使用`);
+          }
+        }
+
+        p.status = p.status === 'using' ? 'finished' : 'using';
+        evaluateAllBadges();
+        saveData();
+        renderAll();
+        closeModal('modal-detail');
+        const cpuInfo = getCostPerUseInfo(p);
+        if (p.status === 'finished') {
+          showToast(
+            cpuInfo.hasPrice && cpuInfo.useCount > 0
+              ? `♻ 空瓶達成！${p.zone} 已騰出空位（最終單次成本 ${cpuInfo.displayText}）`
+              : `♻ 已標示為完用，${p.zone} 已騰出空位可放入新商品！`
+          );
+        } else {
+          showToast('已恢復為使用中');
+        }
+      }
+    });
+  
+    document.getElementById('btn-delete-product').addEventListener('click', () => {
+      if (!appState.selectedProductId) return;
+      appState.products = appState.products.filter(item => item.id !== appState.selectedProductId);
+      saveData();
+      renderAll();
+      closeModal('modal-detail');
+      showToast('商品已刪除');
+    });
+  
+    document.getElementById('btn-open-review').addEventListener('click', () => {
+      closeModal('modal-detail');
+      openReviewModal(appState.selectedProductId);
+    });
+  
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ratingVal = parseInt(btn.getAttribute('data-star'));
+        appState.tempRating = ratingVal;
+        updateStarUI(ratingVal);
+      });
+    });
+  
+    document.getElementById('btn-save-review').addEventListener('click', () => {
+      if (!appState.selectedProductId) return;
+      const p = appState.products.find(item => item.id === appState.selectedProductId);
+      if (p) {
+        const reviewText = document.getElementById('input-review-text').value.trim();
+        p.rating = appState.tempRating;
+        p.review = reviewText;
+        closeModal('modal-review');
+        if (reviewText) {
+          const granted = grantEXP(20, `完成產品心得：${p.name}`, `review_${p.id}`);
+          if (!granted) {
+            saveData();
+            renderAll();
+            showToast('已更新心得與評分');
+          }
+        } else {
+          saveData();
+          renderAll();
+          showToast('已更新評分');
+        }
+      }
+    });
+  
+    document.getElementById('manage-collections-btn').addEventListener('click', () => {
+      renderCollectionsManager();
+      openModal('modal-collections');
+    });
+  
+    document.getElementById('btn-add-collection').addEventListener('click', () => {
+      const input = document.getElementById('input-new-collection');
+      const val = input.value.trim();
+      if (val && !appState.collections.includes(val)) {
+        appState.collections.push(val);
+        input.value = '';
+        evaluateAllBadges();
+        saveData();
+        renderCollectionsManager();
+        renderRecordsAndCollections();
+        renderAll();
+        showToast('已新增分類');
+      }
+    });
+  
+    const skinInput = document.getElementById('skin-photo-input');
+    const skinPreview = document.getElementById('skin-photo-preview');
+    const skinPlaceholder = document.getElementById('skin-photo-placeholder');
+    const skinBtn = document.getElementById('btn-skin-analyze');
+    if (skinInput) {
+      skinInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          currentSkinImage = ev.target.result;
+          skinPreview.src = currentSkinImage;
+          skinPreview.classList.remove('hidden');
+          skinPlaceholder.classList.add('hidden');
+          skinBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    if (skinBtn) skinBtn.addEventListener('click', analyzeSkinPhoto);
+  });
+  
+  function updateStarUI(ratingVal) {
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      const val = parseInt(btn.getAttribute('data-star'));
+      btn.classList.toggle('text-white', val <= ratingVal);
+      btn.classList.toggle('text-brand-border', val > ratingVal);
+    });
+  }
+  
+  function openReviewModal(productId) {
+    appState.selectedProductId = productId;
+    const p = appState.products.find(item => item.id === productId);
+    if (!p) return;
+    const currentRating = p.rating || 5;
+    appState.tempRating = currentRating;
+    updateStarUI(currentRating);
+    document.getElementById('input-review-text').value = p.review || '';
+    openModal('modal-review');
+  }
+  
+  function renderCollectionsManager() {
+    const container = document.getElementById('collections-manage-list');
+    if (!container) return;
+    container.innerHTML = appState.collections.filter(c => c !== '全部').map(col => `
+      <div class="flex items-center justify-between p-3 rounded-xl bg-brand-card border border-brand-border/60">
+        <span class="text-sm text-white font-medium">${col}</span>
+        <button onclick="deleteCollection('${col}')" class="text-xs text-brand-danger hover:underline">刪除</button>
+      </div>
+    `).join('');
+  }
+  
+  function deleteCollection(colName) {
+    appState.collections = appState.collections.filter(c => c !== colName);
+    if (appState.selectedCollection === colName) appState.selectedCollection = '全部';
+    saveData();
+    renderCollectionsManager();
+    renderRecordsAndCollections();
+    showToast('已移除分類');
+  }
+  
+  function exportData() {
+    const dataBlob = new Blob([JSON.stringify({
+      products: appState.products,
+      collections: appState.collections,
+      gamification: appState.gamification,
+      communityReviews: appState.communityReviews
+    }, null, 2)], { type: 'application/json;charset=utf-8' });
+    const dataUrl = URL.createObjectURL(dataBlob);
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `NOVERDUE_V2_1_BACKUP_${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(dataUrl), 1000);
+    showToast('V2.1 完整備份檔已匯出');
+  }
+  
+  function resetSystemData() {
+    if (confirm('確定要清空所有化妝品、PAO 紀錄、等級與徽章資料嗎？此動作無法復原。')) {
+      localStorage.removeItem(STORAGE_KEY);
+      if (appState.currentUser && appState.currentUser.email) {
+        localStorage.removeItem(`MY_BEAUTY_DATA_${appState.currentUser.email}`);
+      }
+      location.reload();
+    }
+  }
+  
+  /* ==========================================================================
+     LUXURY ONBOARDING SPOTLIGHT TOUR
+     ========================================================================== */
+  const ONBOARDING_KEY = 'MY_BEAUTY_ONBOARDING_DONE_V2_1';
+  
+  const onboardingSteps = [
+    {
+      tab: 'dashboard',
+      targetId: null,
+     eyebrow: 'NOVERDUE V2.1 · SMART BEAUTY',
+      title: '歡迎來到全新美妝成就殿堂',
+      desc: '結合 PAO 開封雙軌倒數、單次使用成本統計與 Skin Twin 同膚質匿名社群，讓美妝管理更聰明。'
+    },
+    {
+      tab: 'dashboard',
+      targetId: 'dash-lv-pill',
+      closestSelector: '.rounded-3xl',
+      eyebrow: '01 · LEVEL & EXP',
+      title: 'Lv.1～Lv.50 專屬美妝頭銜',
+      desc: '每一次新增收藏、打卡使用與撰寫心得，都會累積 EXP 經驗值並解鎖 20 枚精品徽章。'
+    },
+    {
+      tab: 'add',
+      targetId: 'input-pao',
+      closestSelector: '.grid.grid-cols-2',
+      eyebrow: '02 · PAO & COST PER USE',
+      title: 'PAO 開封倒數與單次使用成本',
+      desc: '輸入購入價格與過期日（支援直接打字或點選日曆），每次使用打卡都會自動計算單次花費！'
+    },
+    {
+      tab: 'recommend',
+      targetId: 'btn-skin-twin-match',
+      closestSelector: '.rounded-3xl',
+      eyebrow: '03 · SKIN TWIN COMMUNITY',
+      title: 'Skin Twin 同膚質匿名匹配',
+      desc: '一鍵篩選出與你今日膚況檢測相同的認證會員真實心得，全程匿名絕不公開個資。'
+    },
+    {
+      tab: 'profile',
+      targetId: 'profile-showcase-card',
+      eyebrow: '04 · SHOWCASE & DECORATIONS',
+      title: '打造你的高訂個人展示櫃',
+      desc: '自選最多 3 枚精選徽章展示，並隨等級解鎖星耀銀、香檳玫瑰金與黑金尊爵邊框！'
+    }
+  ];
+  
+  let currentOnboardingIdx = 0;
+  
+  function startOnboarding(force = false) {
+    if (!force && localStorage.getItem(ONBOARDING_KEY)) return;
+    currentOnboardingIdx = 0;
+    const overlay = document.getElementById('onboarding-overlay');
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      overlay.classList.remove('opacity-0');
+      overlay.classList.add('opacity-100');
+    });
+    renderOnboardingStep();
+  }
+  
+  function endOnboarding() {
+    localStorage.setItem(ONBOARDING_KEY, 'true');
+    const overlay = document.getElementById('onboarding-overlay');
+    if (!overlay) return;
+    overlay.classList.remove('opacity-100');
+    overlay.classList.add('opacity-0');
+    setTimeout(() => {
+      overlay.classList.add('hidden');
+      switchTab('dashboard');
+    }, 400);
+  }
+   
+  function nextOnboardingStep() {
+    if (currentOnboardingIdx < onboardingSteps.length - 1) {
+      currentOnboardingIdx++;
+      renderOnboardingStep();
+    } else {
+      endOnboarding();
+      showToast('✦ 導覽完成，開始你的 NOVERDUE V2.1 旅程！');
+    }
+  }
+  
+  function prevOnboardingStep() {
+    if (currentOnboardingIdx > 0) {
+      currentOnboardingIdx--;
+      renderOnboardingStep();
+    }
+  }
+  
+  function renderOnboardingStep() {
+    const step = onboardingSteps[currentOnboardingIdx];
+    if (!step) return;
+    if (appState.activeTab !== step.tab) switchTab(step.tab);
+  
+    document.getElementById('onboarding-eyebrow').textContent = step.eyebrow;
+    document.getElementById('onboarding-title').textContent = step.title;
+    document.getElementById('onboarding-desc').textContent = step.desc;
+  
+    document.getElementById('onboarding-dots').innerHTML = onboardingSteps.map((_, idx) => `
+      <span class="h-1.5 rounded-full transition-all duration-300 ${
+        idx === currentOnboardingIdx ? 'w-5 bg-[#e6c8b7]' : 'w-1.5 bg-white/20'
+      }"></span>
+    `).join('');
+  
+    document.getElementById('onboarding-prev').classList.toggle('hidden', currentOnboardingIdx === 0);
+    document.getElementById('onboarding-next').textContent = currentOnboardingIdx === 0
+      ? '開始導覽'
+      : currentOnboardingIdx === onboardingSteps.length - 1 ? '完成體驗' : '下一步';
+  
+    setTimeout(() => positionSpotlightAndCard(step), 80);
+  }
+  
+  function positionSpotlightAndCard(step) {
+    const spotlight = document.getElementById('onboarding-spotlight');
+    const card = document.getElementById('onboarding-card');
+    if (!spotlight || !card) return;
+  
+    let targetEl = step.targetId ? document.getElementById(step.targetId) : null;
+    if (targetEl && step.closestSelector) targetEl = targetEl.closest(step.closestSelector) || targetEl;
+  
+    if (!targetEl) {
+      spotlight.style.opacity = '0';
+      card.style.top = '50%';
+      card.style.bottom = 'auto';
+      card.style.transform = 'translate(-50%, -50%)';
+      return;
+    }
+  
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const rect = targetEl.getBoundingClientRect();
+    const pad = 8;
+  
+    spotlight.style.opacity = '1';
+    spotlight.style.top = `${rect.top - pad}px`;
+    spotlight.style.left = `${rect.left - pad}px`;
+    spotlight.style.width = `${rect.width + pad * 2}px`;
+    spotlight.style.height = `${rect.height + pad * 2}px`;
+  
+    const viewportHeight = window.innerHeight;
+    const spaceBelow = viewportHeight - rect.bottom;
+    card.style.transform = 'translateX(-50%)';
+    if (spaceBelow > 240) {
+      card.style.top = `${rect.bottom + 18}px`;
+      card.style.bottom = 'auto';
+    } else {
+      card.style.top = 'auto';
+      card.style.bottom = `${viewportHeight - rect.top + 18}px`;
+    }
+  }
+  
+  window.addEventListener('resize', () => {
+    const overlay = document.getElementById('onboarding-overlay');
+    if (overlay && !overlay.classList.contains('hidden')) {
+      positionSpotlightAndCard(onboardingSteps[currentOnboardingIdx]);
+    }
+  });
