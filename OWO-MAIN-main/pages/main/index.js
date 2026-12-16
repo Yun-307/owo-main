@@ -82,7 +82,7 @@ window.onFirebaseBoxDataReceived = function(rawData) {
 
       // 尋找該格位「正在使用中且未過期」的商品
       const targetProduct = (appState.products || []).find(
-        p => p.zone === zoneKey && p.status === 'using' && !isProductExpired(p)
+        p => normalizeZone(p.zone) === zoneKey && p.status === 'using' && !isProductExpired(p)
       );
 
       if (targetProduct) {
@@ -2418,7 +2418,7 @@ function renderProductsList() {
       reader.readAsDataURL(file);
     });
 
-    const editForm = document.getElementById('edit-product-form');
+    const editForm = document.getElementById('form-edit-product');
     if (editForm) {
       editForm.addEventListener('submit', (e) => {
         e.preventDefault();
