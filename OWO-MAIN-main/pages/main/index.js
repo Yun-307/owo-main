@@ -40,47 +40,88 @@ const BADGE_CATALOG = [
 window.onFirebaseBoxDataReceived = function(rawData) {
   if (!rawData || typeof rawData !== 'object') return;
 
-  // 支援根目錄直接放 1~20 格，或放在 zones / box 節點下
-  const zonesSource = rawData.zones || rawData.box || rawData;
+  // 讀取 cabinet 節點（相容原本的 zones / box 寫法）
+  const zonesSource = rawData.cabinet || rawData.zones || rawData.box || rawData;
   const syncedMap = JSON.parse(localStorage.getItem(LAST_SYNCED_CYCLES_KEY) || '{}');
   let hasAnyProductUpdated = false;
   let syncedMapChanged = false;
 
   for (let i = 1; i <= 20; i++) {
-    // 相容同學硬體端可能使用的命名： "1", "zone1", "zone_1", "grid1", "slot1"
     const node =
-      zonesSource[String(i)] ??
-      zonesSource[`zone${i}`] ??
+      zonesSource[`slot_${i}`] ??
       zonesSource[`zone_${i}`] ??
+      zonesSource[`zone${i}`] ??
       zonesSource[`grid${i}`] ??
-      zonesSource[`slot${i}`];
+      zonesSource[String(i)];
 
     if (node === undefined || node === null) continue;
 
-    // 取得該格累計「拿取＋放入」次數（若硬體直接存數字或物件皆可讀取）
+    const zoneKey = `${i}區`;
+
+    // 判斷硬體資料格式：如果是 { present: true/false } 就偵測「拿取」動作
+    if (typeof node === 'object' && typeof node.present === 'boolean') {
+      const currentPresent = node.present;
+      const prevPresent = syncedMap[zoneKey];
+
+      // 首次連線：先記錄目前開關狀態作為基準，不計次
+      if (typeof prevPresent !== 'boolean') {
+        syncedMap[zoneKey] = currentPresent;
+        syncedMapChanged = true;
+        continue;
+      }
+
+      // 狀態有變化時更新基準
+      if (currentPresent !== prevPresent) {
+        syncedMap[zoneKey] = currentPresent;
+        syncedMapChanged = true;
+
+        // 從 true (放著) 變成 false (拿走使用) -> 使用次數 +1
+        if (prevPresent === true && currentPresent === false) {
+          const targetProduct = (appState.products || []).find(
+            p => normalizeZone(p.zone) === zoneKey && p.status === 'using' && !isProductExpired(p)
+          );
+
+          if (targetProduct) {
+            targetProduct.useCount = (Number(targetProduct.useCount) || 0) + 1;
+            hasAnyProductUpdated = true;
+
+            const todayStr = new Date().toISOString().slice(0, 10);
+            grantEXP(5, `智慧收納盒感應：${targetProduct.name}`, `use_${targetProduct.id}_${todayStr}`);
+
+            const cpuInfo = getCostPerUseInfo(targetProduct);
+            showToast(
+              cpuInfo.hasPrice
+                ? `📦 ${zoneKey}「${targetProduct.name}」自動計次（累計 ${targetProduct.useCount} 次，單次 ${cpuInfo.displayText}）`
+                : `📦 ${zoneKey}「${targetProduct.name}」自動記錄使用（累計 ${targetProduct.useCount} 次）`
+            );
+          } else {
+            console.log(`[硬體感應] ${zoneKey} 偵測到拿取，但 App 內該格目前無使用中商品`);
+          }
+        }
+      }
+      continue;
+    }
+
+    // 保留原本相容累計數字的邏輯
     const currentCycle = typeof node === 'number'
       ? node
       : Number(node.cycleCount ?? node.count ?? node.takeCount ?? node.uses ?? 0);
 
     if (Number.isNaN(currentCycle)) continue;
 
-    const zoneKey = `${i}區`;
-
-    // 首次連線初始化基準值，避免剛打開網頁就把歷史總數重複加進來
-    if (syncedMap[zoneKey] === undefined) {
+    if (typeof syncedMap[zoneKey] !== 'number') {
       syncedMap[zoneKey] = currentCycle;
       syncedMapChanged = true;
       continue;
     }
 
-    const prevCycle = Number(syncedMap[zoneKey]) || 0;
+    const prevCycle = syncedMap[zoneKey];
     const diff = currentCycle - prevCycle;
 
     if (diff > 0) {
       syncedMap[zoneKey] = currentCycle;
       syncedMapChanged = true;
 
-      // 尋找該格位「正在使用中且未過期」的商品
       const targetProduct = (appState.products || []).find(
         p => normalizeZone(p.zone) === zoneKey && p.status === 'using' && !isProductExpired(p)
       );
@@ -89,7 +130,6 @@ window.onFirebaseBoxDataReceived = function(rawData) {
         targetProduct.useCount = (Number(targetProduct.useCount) || 0) + diff;
         hasAnyProductUpdated = true;
 
-        // 觸發每日首次打卡經驗值（沿用防重複刷取機制）
         const todayStr = new Date().toISOString().slice(0, 10);
         grantEXP(5, `智慧收納盒感應：${targetProduct.name}`, `use_${targetProduct.id}_${todayStr}`);
 
@@ -99,8 +139,6 @@ window.onFirebaseBoxDataReceived = function(rawData) {
             ? `📦 ${zoneKey}「${targetProduct.name}」自動計次（累計 ${targetProduct.useCount} 次，單次 ${cpuInfo.displayText}）`
             : `📦 ${zoneKey}「${targetProduct.name}」自動記錄使用（累計 ${targetProduct.useCount} 次）`
         );
-      } else {
-        console.log(`[硬體感應] ${zoneKey} 偵測到拿取放入 (+${diff})，但 App 內該格目前無使用中商品`);
       }
     }
   }
@@ -112,8 +150,14 @@ window.onFirebaseBoxDataReceived = function(rawData) {
   if (hasAnyProductUpdated) {
     appState.gamification.stats.usageLogs = getValidDailyUsageCount();
     evaluateAllBadges();
-    saveData(); // 同步更新至 Render 後端與 MongoDB
+    saveData();
     renderAll();
+
+    // 如果商品詳情彈窗正好開著，即時重繪上面的「已使用 X 次」
+    const detailModal = document.getElementById('modal-detail');
+    if (detailModal && !detailModal.classList.contains('hidden') && appState.selectedProductId) {
+      openProductDetail(appState.selectedProductId);
+    }
   }
 };
 
