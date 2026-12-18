@@ -1174,33 +1174,6 @@
         console.error('[Firebase RTDB 監聽錯誤]:', error);
       });
     };
-    async function sendTestExpiryEmail() {
-      if (!appState.currentUser || !appState.currentUser.email) {
-        showToast('請先登入並綁定 Google 帳號');
-        openModal('modal-login');
-        return;
-      }
-
-      showToast('正在檢查效期並發送郵件...');
-      try {
-        // 先確保最新商品資料已同步至 MongoDB，再觸發寄信
-        await syncDataToBackend();
-        const res = await fetch(`${BACKEND_URL}/api/test-notify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: appState.currentUser.email })
-        });
-        const data = await res.json();
-        if (data.success) {
-          showToast(`✉ ${data.message}`);
-        } else {
-          showToast(`寄送失敗：${data.message || '請稍後再試'}`);
-        }
-      } catch (e) {
-        console.error('[測試寄信錯誤]:', e);
-        showToast('無法連線至後端伺服器，請確認 Render 服務已喚醒');
-      }
-    }
   </script>
   <script src="./index.js"></script>
 </body>
