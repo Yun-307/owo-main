@@ -594,6 +594,15 @@
             <span class="text-sm text-[#e6c8b7]">✦ 重新觀看新手導覽</span>
             <svg class="w-4 h-4 text-[#cda68e]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
           </button>
+          <button onclick="sendTestExpiryEmail()" class="w-full p-4 flex justify-between items-center text-left hover:bg-white/5 transition">
+            <div>
+              <span class="text-sm text-white block">測試發送過期提醒信</span>
+              <span class="text-[10px] text-brand-subtext">立即檢查即將過期 / 已過期商品並寄至綁定的 Gmail</span>
+            </div>
+            <svg class="w-4 h-4 text-[#e6c8b7]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+          </button>
           <div class="p-4 flex justify-between items-center">
             <span class="text-sm text-white">系統與資料庫版本</span>
             <span class="text-xs text-brand-subtext font-mono">V2.1.0 (PAO & CostPerUse)</span>
@@ -1165,6 +1174,33 @@
         console.error('[Firebase RTDB 監聽錯誤]:', error);
       });
     };
+    async function sendTestExpiryEmail() {
+      if (!appState.currentUser || !appState.currentUser.email) {
+        showToast('請先登入並綁定 Google 帳號');
+        openModal('modal-login');
+        return;
+      }
+
+      showToast('正在檢查效期並發送郵件...');
+      try {
+        // 先確保最新商品資料已同步至 MongoDB，再觸發寄信
+        await syncDataToBackend();
+        const res = await fetch(`${BACKEND_URL}/api/test-notify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: appState.currentUser.email })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`✉ ${data.message}`);
+        } else {
+          showToast(`寄送失敗：${data.message || '請稍後再試'}`);
+        }
+      } catch (e) {
+        console.error('[測試寄信錯誤]:', e);
+        showToast('無法連線至後端伺服器，請確認 Render 服務已喚醒');
+      }
+    }
   </script>
   <script src="./index.js"></script>
 </body>
